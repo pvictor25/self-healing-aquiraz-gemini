@@ -6,6 +6,6 @@
 
 'use strict';
 
-console.log('Suíte de Testes Automatizados — Simulador Self-Healing SE Aquiraz (Gemini)');
+console.log('Suíte de Testes Automatizados: Simulador Self-Healing SE Aquiraz (Gemini)');
 console.log('Metas: Erro de curto < 0,05% (Tabela 4.7) e 100% de acerto nas recomposições FLISR.');
 

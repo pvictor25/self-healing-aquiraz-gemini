@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "name": "Paleta de Cores Dual-Theme (Claro e Escuro) — Simulador Self-Healing SE Aquiraz",
+  "name": "Paleta de Cores Dual-Theme (Claro e Escuro): Simulador Self-Healing SE Aquiraz",
   "version": "2.0.0",
   "guidelines": {
     "zero_emojis": "Proibido uso de emojis na interface; utilizar apenas identificadores e simbologia técnica de engenharia.",

@@ -1,9 +1,9 @@
-# Simulador Web de Self-Healing da SE Aquiraz — Equipe Gemini
+# Simulador Web de Self-Healing da SE Aquiraz (Equipe Gemini)
 
 **Projeto Acadêmico e Científico:** Desenvolvimento de Simuladores Web de Self-Healing Assistido por Inteligência Artificial: Estudo Comparativo entre Gemini e Claude  
 **Veículo Alvo de Publicação:** *Journal of Control, Automation and Electrical Systems* (Springer)  
-**Instituição:** Universidade Federal do Ceará (UFC) — Centro de Tecnologia — Departamento de Engenharia Elétrica  
-**Disciplina:** THP7244 – EEEE II – REI: Proteção de Sistemas Elétricos Inteligentes  
+**Instituição:** Universidade Federal do Ceará (UFC) · Centro de Tecnologia · Departamento de Engenharia Elétrica  
+**Disciplina:** THP7244 (EEEE II · REI: Proteção de Sistemas Elétricos Inteligentes)  
 **Docente Responsável / Orientador:** Prof. Raimundo Furtado Sampaio, M.Sc., Ph.D.  
 **Autor e Desenvolvedor:** Paulo Victor Pereira Lima (Equipe 2 - Gemini, em colaboração com Lucas)
 
@@ -47,7 +47,7 @@ Implantada pela concessionária local (**COELCE**, atual **Enel Distribuição C
 - Extensão aproximada de 225 km de rede em 13,8 kV;
 - Cobertura da sede de Aquiraz e dos distritos: Catu, Picão, Prainha, Japão, Porto das Dunas, Tupuiú, Timbú, Mangabeira, Tapuiocatolé e Coaçu;
 - Três subestações interconectadas em anel aberto (operação radial com socorro mútuo):
-  1. **SE Aquiraz (SE AQZ 69/13,8 kV)** — subestação fonte principal com dois transformadores (T1 e T2 de 10/12,5/15 MVA);
+  1. **SE Aquiraz (SE AQZ 69/13,8 kV)**: subestação fonte principal com dois transformadores (T1 e T2 de 10/12,5/15 MVA);
   2. **SE Eusébio (SE ESB 69/13,8 kV)**;
   3. **SE Água Fria (SE AGF 69/13,8 kV)**.
 
@@ -117,7 +117,7 @@ Para o detalhamento completo dos requisitos matemáticos, implementação dos mo
 Para conferir identidade profissional e rigor científico ao projeto desenvolvido pela Equipe 2 (Paulo Victor e Lucas), foi selecionado o nome:
 
 > **`self-healing-aquiraz-gemini`**  
-> *(Simulador Web de Self-Healing em Redes Elétricas Inteligentes — SE Aquiraz)*
+> *(Simulador Web de Self-Healing em Redes Elétricas Inteligentes: SE Aquiraz)*
 
 ### Justificativa da Nomenclatura:
 - **`self-healing`**: Identifica diretamente o tema central da pesquisa e do artigo científico (*FLISR / recomposição automática*);

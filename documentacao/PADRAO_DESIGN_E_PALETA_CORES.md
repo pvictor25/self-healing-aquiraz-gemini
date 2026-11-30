@@ -1,4 +1,4 @@
-# Padrão de Design e Paleta de Cores da Interface (v2.0 — Dual-Theme Didático)
+# Padrão de Design e Paleta de Cores da Interface (v2.0, Dual-Theme Didático)
 
 > **Documento Normativo de Design System**  
 > **Referência:** Estação de Trabalho Técnica Flat Dual-Theme (Tema Claro e Tema Escuro)  

@@ -1,6 +1,6 @@
 # self-healing-aquiraz-gemini
 
-> **Simulador Web de Self-Healing em Redes Elétricas Inteligentes — SE Aquiraz**  
+> **Simulador Web de Self-Healing em Redes Elétricas Inteligentes (SE Aquiraz)**  
 > Projeto de pesquisa científica e desenvolvimento assistido por Inteligência Artificial (Google Gemini).
 
 ---
@@ -9,8 +9,8 @@
 
 - **Artigo Alvo:** *Desenvolvimento de Simuladores Web de Self-Healing Assistido por Inteligência Artificial: Estudo Comparativo entre Gemini e Claude*
 - **Periódico Alvo:** *Journal of Control, Automation and Electrical Systems* (Springer)
-- **Instituição:** Universidade Federal do Ceará (UFC) — Centro de Tecnologia — Departamento de Engenharia Elétrica
-- **Disciplina:** THP7244 – EEEE II – REI: Proteção de Sistemas Elétricos Inteligentes
+- **Instituição:** Universidade Federal do Ceará (UFC) · Centro de Tecnologia · Departamento de Engenharia Elétrica
+- **Disciplina:** THP7244 (EEEE II · REI: Proteção de Sistemas Elétricos Inteligentes)
 - **Orientadores:** Raimundo Furtado Sampaio, Lucas Silveira Melo
 - **Equipe 2 (Desenvolvimento em Gemini):** Paulo Victor Pereira Lima, Lucas Sales
 

@@ -1,10 +1,10 @@
-# Plano de Implementação de Recursos no Simulador Web — Equipe Gemini
+# Plano de Implementação de Recursos no Simulador Web (Equipe Gemini)
 
 > **Documento Técnico de Engenharia e Especificação de Desenvolvimento**  
 > **Projeto:** Simulador Web de Self-Healing em Redes Inteligentes (SE Aquiraz 69/13,8 kV)  
 > **Artigo Vinculado:** *Desenvolvimento de Simuladores Web de Self-Healing Assistido por Inteligência Artificial: Estudo Comparativo entre Gemini e Claude*  
 > **Periódico Alvo:** *Journal of Control, Automation and Electrical Systems* (Springer)  
-> **Instituição:** Universidade Federal do Ceará (UFC) — Centro de Tecnologia — Departamento de Engenharia Elétrica  
+> **Instituição:** Universidade Federal do Ceará (UFC) · Centro de Tecnologia · Departamento de Engenharia Elétrica  
 > **Equipe 2 (Gemini):** Paulo Victor Pereira Lima, Lucas Sales  
 > **Orientação:** Prof. Raimundo Furtado Sampaio, Prof. Lucas Silveira Melo  
 
@@ -177,7 +177,7 @@ self-healing-aquiraz-gemini/
 
 ---
 
-### Módulo 4: Sistema de Recomposição Automática — Self-Healing / SRA (`selfhealing_engine.js`)
+### Módulo 4: Sistema de Recomposição Automática (Self-Healing / SRA, `selfhealing_engine.js`)
 1. **Etapa 1: Localização (FL)**:
    - Rastreamento dos IEDs que registraram partida (*everPicked*). A zona em falta corresponde ao trecho situado imediatamente após o último dispositivo a jusante que sensibilizou.
 2. **Etapa 2: Isolamento (FI)**:
