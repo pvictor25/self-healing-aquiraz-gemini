@@ -10,30 +10,38 @@ function toggleTheme() {
 }
 
 function resolveElectricalZone(targetId, x, y) {
+  if (targetId === 'BUS_AQZ') {
+    return targetId;
+  }
   const svg = document.getElementById('unifilarSvg');
   const vb = svg && svg.viewBox ? svg.viewBox.baseVal : null;
   const curWidth = vb && vb.width ? vb.width : BASE_DIAGRAM_WIDTH;
   const baseX = unmapDiagramX(x, curWidth);
+  const isManual = activeSimRibbonMode === 'manual';
 
   if (targetId === 'FEEDER_1') {
+    if (isManual && baseX < 274) return 'BUS_AQZ';
     if (baseX < 390) return 'T1';
     if (baseX < 515) return 'T2';
     if (baseX < 650) return 'T3';
     return 'T4';
   }
   if (targetId === 'FEEDER_2') {
+    if (isManual && baseX < 270) return 'BUS_AQZ';
     if (baseX < 395) return 'T5';
     if (baseX < 515) return 'T6';
     return 'T7';
   }
   if (targetId === 'BRANCH_T7') return 'T7';
   if (targetId === 'FEEDER_3') {
+    if (isManual && baseX < 270) return 'BUS_AQZ';
     if (baseX < 400) return 'T8';
     if (baseX < 535) return 'T9';
     if (baseX < 712) return 'T10';
     return 'T11';
   }
   if (targetId === 'FEEDER_4') {
+    if (isManual && baseX < 258) return 'BUS_AQZ';
     if (baseX < 395) return 'T12';
     if (baseX < 530) return 'T13';
     if (baseX < 641) return 'T14';
@@ -84,11 +92,13 @@ function insertFaultAtCoords(segId, rawX, rawY) {
 
   recordHistory();
   stopSimulation();
+  if (typeof hideDiagramHoverTooltip === 'function') hideDiagramHoverTooltip();
   currentFaultPositionFraction = frac;
   faultsState = [{ id: 'fault_' + Date.now(), x: Math.round(finalX), y: Math.round(finalY), baseX, zone, fraction: frac }];
   currentFaultSegment = zone;
   flisrCompleted = false;
   faultClearedByReclose = false;
+  if (typeof busOutages !== 'undefined') busOutages = { AQZ: false, ESB: false, AGF: false };
   if (activeSimRibbonMode === 'manual') {
     simPrePlayEquipmentSnapshot = JSON.parse(JSON.stringify(equipmentState));
     simPrePlayTransformerSnapshot = JSON.parse(JSON.stringify(transformerState));
@@ -125,6 +135,7 @@ function startFaultBoltDrag(evt, index) {
   if (!fault) return;
 
   recordHistory();
+  if (typeof hideDiagramHoverTooltip === 'function') hideDiagramHoverTooltip();
   if (simState === 'running' || simState === 'paused' || simState === 'completed') {
     stopSimulation();
   }
@@ -177,6 +188,7 @@ function clearPlacedFault() {
   currentFaultPositionFraction = 1.0;
   flisrCompleted = false;
   faultClearedByReclose = false;
+  if (typeof busOutages !== 'undefined') busOutages = { AQZ: false, ESB: false, AGF: false };
   activeRelayBadges = {};
   setInteractionMode('none');
 
@@ -248,8 +260,8 @@ function setInteractionMode(mode) {
   updateToolbarState();
 }
 
-function recordHistory() {
-  undoStack.push(JSON.stringify({
+function captureUndoSnapshotStr() {
+  return JSON.stringify({
     equipmentState,
     transformerState,
     faultsState,
@@ -258,8 +270,39 @@ function recordHistory() {
     selectedFaultType,
     faultPermanenceMode,
     flisrCompleted,
-    faultClearedByReclose
-  }));
+    faultClearedByReclose,
+    busOutages: typeof busOutages !== 'undefined' ? busOutages : { AQZ: false, ESB: false, AGF: false }
+  });
+}
+
+function applyUndoSnapshot(state) {
+  equipmentState = state.equipmentState;
+  transformerState = state.transformerState;
+  if (activeSimRibbonMode === 'manual') {
+    simPrePlayEquipmentSnapshot = JSON.parse(JSON.stringify(equipmentState));
+    simPrePlayTransformerSnapshot = JSON.parse(JSON.stringify(transformerState));
+  }
+  faultsState = state.faultsState;
+  currentFaultSegment = state.currentFaultSegment;
+  currentFaultPositionFraction = typeof state.currentFaultPositionFraction === 'number' ? state.currentFaultPositionFraction : 1.0;
+  if (state.selectedFaultType) selectedFaultType = state.selectedFaultType;
+  if (state.faultPermanenceMode) faultPermanenceMode = state.faultPermanenceMode;
+  flisrCompleted = state.flisrCompleted;
+  faultClearedByReclose = Boolean(state.faultClearedByReclose);
+  if (typeof busOutages !== 'undefined') {
+    busOutages = state.busOutages ? JSON.parse(JSON.stringify(state.busOutages)) : { AQZ: false, ESB: false, AGF: false };
+  }
+  renderAll();
+  updateToolbarState();
+  updateDidacticPanel();
+  if (currentFaultSegment && !flisrCompleted && !faultClearedByReclose) {
+    setupReadyDidacticPanel(currentFaultSegment);
+  }
+  updateSimulationButtonsUI();
+}
+
+function recordHistory() {
+  undoStack.push(captureUndoSnapshotStr());
   if (undoStack.length > 50) undoStack.shift();
   redoStack = [];
   updateToolbarState();
@@ -268,75 +311,15 @@ function recordHistory() {
 function undo() {
   if (undoStack.length === 0) return;
   stopSimulation();
-  redoStack.push(JSON.stringify({
-    equipmentState,
-    transformerState,
-    faultsState,
-    currentFaultSegment,
-    currentFaultPositionFraction,
-    selectedFaultType,
-    faultPermanenceMode,
-    flisrCompleted,
-    faultClearedByReclose
-  }));
-  const state = JSON.parse(undoStack.pop());
-  equipmentState = state.equipmentState;
-  transformerState = state.transformerState;
-  if (activeSimRibbonMode === 'manual') {
-    simPrePlayEquipmentSnapshot = JSON.parse(JSON.stringify(equipmentState));
-    simPrePlayTransformerSnapshot = JSON.parse(JSON.stringify(transformerState));
-  }
-  faultsState = state.faultsState;
-  currentFaultSegment = state.currentFaultSegment;
-  currentFaultPositionFraction = typeof state.currentFaultPositionFraction === 'number' ? state.currentFaultPositionFraction : 1.0;
-  if (state.selectedFaultType) selectedFaultType = state.selectedFaultType;
-  if (state.faultPermanenceMode) faultPermanenceMode = state.faultPermanenceMode;
-  flisrCompleted = state.flisrCompleted;
-  faultClearedByReclose = Boolean(state.faultClearedByReclose);
-  renderAll();
-  updateToolbarState();
-  updateDidacticPanel();
-  if (currentFaultSegment && !flisrCompleted && !faultClearedByReclose) {
-    setupReadyDidacticPanel(currentFaultSegment);
-  }
-  updateSimulationButtonsUI();
+  redoStack.push(captureUndoSnapshotStr());
+  applyUndoSnapshot(JSON.parse(undoStack.pop()));
 }
 
 function redo() {
   if (redoStack.length === 0) return;
   stopSimulation();
-  undoStack.push(JSON.stringify({
-    equipmentState,
-    transformerState,
-    faultsState,
-    currentFaultSegment,
-    currentFaultPositionFraction,
-    selectedFaultType,
-    faultPermanenceMode,
-    flisrCompleted,
-    faultClearedByReclose
-  }));
-  const state = JSON.parse(redoStack.pop());
-  equipmentState = state.equipmentState;
-  transformerState = state.transformerState;
-  if (activeSimRibbonMode === 'manual') {
-    simPrePlayEquipmentSnapshot = JSON.parse(JSON.stringify(equipmentState));
-    simPrePlayTransformerSnapshot = JSON.parse(JSON.stringify(transformerState));
-  }
-  faultsState = state.faultsState;
-  currentFaultSegment = state.currentFaultSegment;
-  currentFaultPositionFraction = typeof state.currentFaultPositionFraction === 'number' ? state.currentFaultPositionFraction : 1.0;
-  if (state.selectedFaultType) selectedFaultType = state.selectedFaultType;
-  if (state.faultPermanenceMode) faultPermanenceMode = state.faultPermanenceMode;
-  flisrCompleted = state.flisrCompleted;
-  faultClearedByReclose = Boolean(state.faultClearedByReclose);
-  renderAll();
-  updateToolbarState();
-  updateDidacticPanel();
-  if (currentFaultSegment && !flisrCompleted && !faultClearedByReclose) {
-    setupReadyDidacticPanel(currentFaultSegment);
-  }
-  updateSimulationButtonsUI();
+  undoStack.push(captureUndoSnapshotStr());
+  applyUndoSnapshot(JSON.parse(redoStack.pop()));
 }
 
 function updateToolbarState() {
@@ -388,6 +371,7 @@ window.addEventListener('DOMContentLoaded', function () {
   if (typeof syncLanguageUI === 'function') syncLanguageUI();
   updateThemeButtonLabel();
   adaptDiagramToContainer();
+  if (typeof initDiagramHoverTooltips === 'function') initDiagramHoverTooltips();
   updateToolbarState();
   updateSimulationButtonsUI();
   updateDidacticPanel();

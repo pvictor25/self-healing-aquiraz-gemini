@@ -222,6 +222,87 @@ const SEGMENTS_DATA = {
   T16: { id: 'T16', feeder: 'Alimentador 21I4 (AQ4)',         length: 8384, cable: 'Spacer 240 / Cobre 95 mm2', amp: 438, load: 246,  z1: [0.835, 1.5732],  z0: [4.7614, 8.1305], pathFromAQZ: ['T12', 'T13', 'T14', 'T15', 'T16'], bench: { i3f: 690.1, i2f: 597.7, ift: 356.1, iftm: 72.0 }, upstreamRelay: 'RS7', feederBreaker: '21I2', isolateSwitches: ['RS7', '21I2'], tieSwitch: 'RL4', supportSource: 'AQZ', normalSource: 'AGF' }
 };
 
+const BUS_FAULT_DATA = {
+  BUS_AQZ: {
+    id: 'BUS_AQZ',
+    isBus: true,
+    busNodeId: 'SRC_AQZ',
+    labelPt: 'Barramento 13,8 kV (SE AQZ)',
+    labelEn: '13.8 kV Busbar (SE AQZ)',
+    feeder: 'Barramento 13,8 kV · SE Aquiraz (AQZ)',
+    feederEn: '13.8 kV Busbar · SE Aquiraz (AQZ)',
+    length: 0,
+    cable: 'Barramento Tubular MT 13,8 kV (SE AQZ)',
+    amp: 1254,
+    load: 357,
+    z1: [0, 0],
+    z0: [0, 0],
+    pathFromAQZ: [],
+    bench: null,
+    upstreamRelay: '01Z2',
+    feederBreaker: '01Z1 / 01Z2',
+    isolateSwitches: ['01Z1', '01Z2'],
+    tieSwitch: null,
+    supportSource: null,
+    normalSource: 'AQZ'
+  },
+  BUS_ESB: {
+    id: 'BUS_ESB',
+    isBus: true,
+    busNodeId: 'SRC_ESB',
+    labelPt: 'Barramento 13,8 kV (SE ESB)',
+    labelEn: '13.8 kV Busbar (SE ESB)',
+    feeder: 'Barramento 13,8 kV · SE Eusébio (ESB)',
+    feederEn: '13.8 kV Busbar · SE Eusébio (ESB)',
+    length: 0,
+    cable: 'Barramento Tubular MT 13,8 kV (SE ESB)',
+    amp: 1254,
+    load: 296,
+    z1: [0, 0],
+    z0: [0, 0],
+    pathFromAQZ: [],
+    bench: null,
+    upstreamRelay: '01Z_ESB',
+    feederBreaker: '01Z ESB (Barra)',
+    isolateSwitches: ['21S7', '21S1'],
+    tieSwitch: null,
+    supportSource: null,
+    normalSource: 'ESB'
+  },
+  BUS_AGF: {
+    id: 'BUS_AGF',
+    isBus: true,
+    busNodeId: 'SRC_AGF',
+    labelPt: 'Barramento 13,8 kV (SE AGF)',
+    labelEn: '13.8 kV Busbar (SE AGF)',
+    feeder: 'Barramento 13,8 kV · SE Água Fria (AGF)',
+    feederEn: '13.8 kV Busbar · SE Água Fria (AGF)',
+    length: 0,
+    cable: 'Barramento Tubular MT 13,8 kV (SE AGF)',
+    amp: 1254,
+    load: 335,
+    z1: [0, 0],
+    z0: [0, 0],
+    pathFromAQZ: [],
+    bench: null,
+    upstreamRelay: '01Z_AGF',
+    feederBreaker: '01Z AGF (Barra)',
+    isolateSwitches: ['21I2'],
+    tieSwitch: null,
+    supportSource: null,
+    normalSource: 'AGF'
+  }
+};
+
+function getFaultTargetData(key) {
+  if (!key) return null;
+  return SEGMENTS_DATA[key] || BUS_FAULT_DATA[key] || null;
+}
+
+function isBusFaultKey(key) {
+  return Boolean(key && BUS_FAULT_DATA[key]);
+}
+
 // Parâmetros fiéis à Tabela 4.13 do TCC (incluindo shots e deadTime 79OI em segundos)
 const RELAYS_DATA = {
   '21I7': { id: '21I7', cycle: '1I+2T', shots: ['I', 'I', 'T', 'T'], deadTime: 10.0, rtc: 500, phase: { pickup: 570, dial: 0.23, inst: 2850,   instDelay: 0.10, curve: 'MI' }, ground: { pickup: 26, dial: 0.43, inst: 2850, instDelay: 0.10, curve: 'MI' } },
@@ -235,7 +316,10 @@ const RELAYS_DATA = {
   'RS5':  { id: 'RS5',  cycle: '3I',    shots: ['I', 'I', 'I'],      deadTime: 11.0, rtc: 300, phase: { pickup: 513, dial: 0.05, inst: 1424.1, instDelay: 0.05, curve: 'MI' }, ground: { pickup: 24, dial: 0.21, inst: 480,  instDelay: 0.05, curve: 'MI' } },
   'RS6':    { id: 'RS6',    cycle: '2I',        shots: ['I', 'I'],           deadTime: 12.0, rtc: 300, phase: { pickup: 462,   dial: 0.05, inst: 1374.6, instDelay: 0.02, curve: 'MI' }, ground: { pickup: 22,  dial: 0.15, inst: 240,  instDelay: 0.02, curve: 'MI' } },
   'RS7':    { id: 'RS7',    cycle: '1I',        shots: ['I'],                deadTime: 13.0, rtc: 300, phase: { pickup: 416,   dial: 0.05, inst: 977,    instDelay: 0.02, curve: 'MI' }, ground: { pickup: 20,  dial: 0.05, inst: 120,  instDelay: 0.02, curve: 'MI' } },
+  '01Z1':   { id: '01Z1',   label: '01Z1 (Barra)', cycle: 'Bloqueado',       shots: ['I'],                deadTime: 10.0, rtc: 800, phase: { pickup: 941,   dial: 0.20, inst: 4079,   instDelay: 0.10, curve: 'NI' }, ground: { pickup: 188, dial: 0.30, inst: 4079, instDelay: 0.10, curve: 'NI' } },
   '01Z2':   { id: '01Z2',   label: '01Z2 (Barra)', cycle: 'Bloqueado',       shots: ['I'],                deadTime: 10.0, rtc: 800, phase: { pickup: 941,   dial: 0.20, inst: 4079,   instDelay: 0.10, curve: 'NI' }, ground: { pickup: 188, dial: 0.30, inst: 4079, instDelay: 0.10, curve: 'NI' } },
+  '01Z_ESB':{ id: '01Z_ESB',label: 'SE ESB (Barra)', cycle: 'Bloqueado',     shots: ['I'],                deadTime: 10.0, rtc: 800, phase: { pickup: 941,   dial: 0.20, inst: 4079,   instDelay: 0.10, curve: 'NI' }, ground: { pickup: 188, dial: 0.30, inst: 4079, instDelay: 0.10, curve: 'NI' } },
+  '01Z_AGF':{ id: '01Z_AGF',label: 'SE AGF (Barra)', cycle: 'Bloqueado',     shots: ['I'],                deadTime: 10.0, rtc: 800, phase: { pickup: 941,   dial: 0.20, inst: 4079,   instDelay: 0.10, curve: 'NI' }, ground: { pickup: 188, dial: 0.30, inst: 4079, instDelay: 0.10, curve: 'NI' } },
   'RL1':    { id: 'RL1',    cycle: '2I',        shots: ['I', 'I'],           deadTime: 12.0, rtc: 300, phase: { pickup: 461.7, dial: 0.05, inst: 1899,   instDelay: 0.03, curve: 'MI' }, ground: { pickup: 22,  dial: 0.15, inst: 240,  instDelay: 0.03, curve: 'MI' } },
   'RL2':    { id: 'RL2',    cycle: '2I',        shots: ['I', 'I'],           deadTime: 12.0, rtc: 300, phase: { pickup: 315,   dial: 0.05, inst: 1241.7, instDelay: 0.03, curve: 'MI' }, ground: { pickup: 22,  dial: 0.15, inst: 240,  instDelay: 0.03, curve: 'MI' } },
   'RL3_G1': { id: 'RL3_G1', label: 'RL3 (G1)',  cycle: '1I',                 shots: ['I'],                deadTime: 13.0, rtc: 300, phase: { pickup: 284,   dial: 0.05, inst: 858.3,  instDelay: 0.02, curve: 'MI' }, ground: { pickup: 20,  dial: 0.05, inst: 120,  instDelay: 0.02, curve: 'MI' } },
@@ -370,11 +454,12 @@ const BASE_SEGMENT_LINES_GEOMETRY = [
 ];
 
 const BASE_TARGET_LINES = [
-  { targetId: 'FEEDER_1',  x1: 225, y1: 150, x2: 925, y2: 150, orientation: 'horizontal' },
-  { targetId: 'FEEDER_2',  x1: 225, y1: 310, x2: 712, y2: 310, orientation: 'horizontal' },
+  { targetId: 'BUS_AQZ',   x1: 220, y1: 68,  x2: 220, y2: 655, orientation: 'vertical',   manualOnly: true },
+  { targetId: 'FEEDER_1',  x1: 220, y1: 150, x2: 930, y2: 150, orientation: 'horizontal' },
+  { targetId: 'FEEDER_2',  x1: 220, y1: 310, x2: 712, y2: 310, orientation: 'horizontal' },
   { targetId: 'BRANCH_T7', x1: 712, y1: 310, x2: 712, y2: 460, orientation: 'vertical'   },
-  { targetId: 'FEEDER_3',  x1: 225, y1: 460, x2: 925, y2: 460, orientation: 'horizontal' },
-  { targetId: 'FEEDER_4',  x1: 225, y1: 615, x2: 925, y2: 615, orientation: 'horizontal' }
+  { targetId: 'FEEDER_3',  x1: 220, y1: 460, x2: 930, y2: 460, orientation: 'horizontal' },
+  { targetId: 'FEEDER_4',  x1: 220, y1: 615, x2: 930, y2: 615, orientation: 'horizontal' }
 ];
 
 const BASE_SEGMENT_LABELS = [
@@ -467,6 +552,7 @@ let faultClearedByReclose = false;
 let currentFaultPositionFraction = 1.0; // 0.0 (montante do trecho) a 1.0 (jusante do trecho)
 let manualPosUnit = 'pct'; // 'pct' | 'km'
 let showCurrentFlow = true;
+let busOutages = { AQZ: false, ESB: false, AGF: false };
 
 function createFreshSimModeState() {
   return {
@@ -479,6 +565,7 @@ function createFreshSimModeState() {
     faultPermanenceMode: 'permanent',
     faultClearedByReclose: false,
     flisrCompleted: false,
+    busOutages: { AQZ: false, ESB: false, AGF: false },
     simState: 'idle',
     simPrePlayEquipmentSnapshot: null,
     simPrePlayTransformerSnapshot: null,

@@ -34,7 +34,7 @@ function getCurrentFaultCycleCapabilities(segKey = currentFaultSegment) {
   const snapshot = activeSimRibbonMode === 'manual' ? (simPrePlayEquipmentSnapshot || equipmentState) : null;
   let actingRelayId = typeof getEffectiveRelayIdForSegment === 'function'
     ? getEffectiveRelayIdForSegment(segKey, snapshot)
-    : (SEGMENTS_DATA[segKey]?.upstreamRelay || '21I7');
+    : ((typeof getFaultTargetData === 'function' ? getFaultTargetData(segKey)?.upstreamRelay : SEGMENTS_DATA[segKey]?.upstreamRelay) || '21I7');
   if (typeof getActiveFaultCurrentInfo === 'function' && typeof evaluateProtectionCoordination === 'function') {
     const info = getActiveFaultCurrentInfo(segKey, snapshot);
     if (info && info.sc && info.sc.energized) {
@@ -585,6 +585,7 @@ function saveCurrentSimModeState(mode) {
     faultPermanenceMode,
     faultClearedByReclose,
     flisrCompleted,
+    busOutages: typeof busOutages !== 'undefined' ? JSON.parse(JSON.stringify(busOutages)) : { AQZ: false, ESB: false, AGF: false },
     simState,
     autoResumeOnReturn: wasRunningOrAutoPaused && simState === 'paused',
     simCurrentTimeMs: typeof simCurrentTimeMs !== 'undefined' ? simCurrentTimeMs : 0,
@@ -625,6 +626,9 @@ function restoreSimModeState(mode) {
   faultPermanenceMode = saved.faultPermanenceMode || 'permanent';
   faultClearedByReclose = Boolean(saved.faultClearedByReclose);
   flisrCompleted = Boolean(saved.flisrCompleted);
+  if (typeof busOutages !== 'undefined') {
+    busOutages = saved.busOutages ? JSON.parse(JSON.stringify(saved.busOutages)) : { AQZ: false, ESB: false, AGF: false };
+  }
   simState = saved.simState || 'idle';
   simCurrentTimeMs = typeof saved.simCurrentTimeMs === 'number' ? saved.simCurrentTimeMs : 0;
   simNextEventIndex = typeof saved.simNextEventIndex === 'number' ? saved.simNextEventIndex : 0;
@@ -646,7 +650,8 @@ function restoreSimModeState(mode) {
   const vb = svg && svg.viewBox ? svg.viewBox.baseVal : null;
   const vWidth = vb && vb.width ? vb.width : BASE_DIAGRAM_WIDTH;
   faultsState.forEach((fault) => {
-    if (mode === 'manual' && typeof fault.fraction === 'number' && fault.zone && typeof getPointOnSegmentAtFraction === 'function') {
+    const isBus = typeof isBusFaultKey === 'function' && isBusFaultKey(fault.zone);
+    if (mode === 'manual' && !isBus && typeof fault.fraction === 'number' && fault.zone && typeof getPointOnSegmentAtFraction === 'function') {
       const pt = getPointOnSegmentAtFraction(fault.zone, fault.fraction);
       if (pt) {
         fault.x = Math.round(pt.x);
@@ -1355,8 +1360,8 @@ function syncManualFaultPositionUI(forceNumRefresh = false) {
     return;
   }
 
-  const seg = SEGMENTS_DATA[currentFaultSegment];
-  if (!seg) {
+  const seg = typeof getFaultTargetData === 'function' ? getFaultTargetData(currentFaultSegment) : SEGMENTS_DATA[currentFaultSegment];
+  if (!seg || seg.isBus) {
     card.style.display = 'none';
     return;
   }
@@ -1551,6 +1556,8 @@ function updateDidacticPanel() {
     if (el) el.textContent = text;
   };
 
+  const relayDispName = typeof formatRelayDisplayName === 'function' ? formatRelayDisplayName(effectiveRelayId, coord) : effectiveRelayId;
+
   // KPIs Superiores da Aba 1 (Passo a Passo)
   const kpiLabelEl = document.getElementById('kpiCurrentLabel');
   if (kpiLabelEl) kpiLabelEl.textContent = `Icc (${selectedFaultType})`;
@@ -1558,8 +1565,10 @@ function updateDidacticPanel() {
   setField('kpiRelay', !sc.energized
     ? (en ? 'De-energized' : 'Sem tensão')
     : (hasReclose
-        ? `${effectiveRelayId} (${relay.cycle})`
-        : (en ? `${effectiveRelayId} (1I - No Reclose)` : `${effectiveRelayId} (1I - Sem Relig.)`)));
+        ? `${relayDispName} (${relay.cycle})`
+        : (seg.isBus
+            ? (en ? `${relayDispName} (1I - Bus)` : `${relayDispName} (1I - Barra)`)
+            : (en ? `${relayDispName} (1I - No Reclose)` : `${relayDispName} (1I - Sem Relig.)`))));
 
   const kpiTimeLabel = document.getElementById('kpiTimeLabel');
   if (kpiTimeLabel) {
@@ -1605,35 +1614,41 @@ function updateDidacticPanel() {
   setField('txtFaultTypeDesc', `${faultTypeNames[selectedFaultType] || selectedFaultType} · ${permDesc}`);
 
   const manualFrac = getEffectiveFaultFraction(seg.id);
-  const feederDisplay = en ? String(seg.feeder).replace(/^Alimentador\b/, 'Feeder') : seg.feeder;
-  const locSuffix = activeSimRibbonMode === 'manual'
-    ? ` (${fmtDec(manualFrac * 100, 1)}% · ${fmtDec((seg.length * manualFrac) / 1000, 3)} km)`
-    : '';
-  setField('txtFaultLocDesc', en ? `Section ${seg.id}${locSuffix} · ${feederDisplay}` : `Trecho ${seg.id}${locSuffix} · ${feederDisplay}`);
+  const feederDisplay = en ? String(seg.feederEn || seg.feeder).replace(/^Alimentador\b/, 'Feeder') : seg.feeder;
+  if (seg.isBus) {
+    setField('txtFaultLocDesc', `${feederDisplay} · ${en ? 'Upstream busbar (0 km)' : 'Montante dos trechos (0 km)'}`);
+  } else {
+    const locSuffix = activeSimRibbonMode === 'manual'
+      ? ` (${fmtDec(manualFrac * 100, 1)}% · ${fmtDec((seg.length * manualFrac) / 1000, 3)} km)`
+      : '';
+    setField('txtFaultLocDesc', en ? `Section ${seg.id}${locSuffix} · ${feederDisplay}` : `Trecho ${seg.id}${locSuffix} · ${feederDisplay}`);
+  }
 
   const noSupplyTxt = en ? 'No supply (open)' : 'Sem alimentação (aberto)';
   setField('txtTheveninZ1', sc.energized ? `${sc.r1.toFixed(3)} + j${sc.x1.toFixed(3)} pu` : noSupplyTxt);
   setField('txtTheveninZ0', sc.energized ? `${sc.r0.toFixed(3)} + j${sc.x0.toFixed(3)} pu` : noSupplyTxt);
 
   setField('calcI3F', `${fmtA(sc.i3f)} A`);
-  setField('tccI3F', `${fmtA(seg.bench.i3f)} A`);
+  setField('tccI3F', seg.bench ? `${fmtA(seg.bench.i3f)} A` : '—');
   setField('calcI2F', `${fmtA(sc.i2f)} A`);
-  setField('tccI2F', `${fmtA(seg.bench.i2f)} A`);
+  setField('tccI2F', seg.bench ? `${fmtA(seg.bench.i2f)} A` : '—');
   setField('calcIFT', `${fmtA(sc.ift)} A`);
-  setField('tccIFT', `${fmtA(seg.bench.ift)} A`);
+  setField('tccIFT', seg.bench ? `${fmtA(seg.bench.ift)} A` : '—');
   setField('calcIFTm', `${fmtDec(sc.iftm, 1)} A`);
-  setField('tccIFTm', `${fmtDec(seg.bench.iftm, 1)} A`);
+  setField('tccIFTm', seg.bench ? `${fmtDec(seg.bench.iftm, 1)} A` : '—');
 
+  const elemCurveObj = isGround ? relay.ground : relay.phase;
+  const isNI = elemCurveObj && elemCurveObj.curve === 'NI';
   const curveDialTxt = en
-    ? `IEC VI (TD = ${isGround ? relay.ground.dial : relay.phase.dial})`
-    : `IEC MI (TD = ${isGround ? relay.ground.dial : relay.phase.dial})`;
+    ? `IEC ${isNI ? 'SI' : 'VI'} (TD = ${elemCurveObj.dial})`
+    : `IEC ${isNI ? 'NI' : 'MI'} (TD = ${elemCurveObj.dial})`;
   setField('txtFaultRelayName', !sc.energized
-    ? (en ? 'De-energized section' : 'Trecho desenergizado')
-    : `SEL 751 (${effectiveRelayId}) · ${curveDialTxt}`);
+    ? (en ? (seg.isBus ? 'De-energized busbar' : 'De-energized section') : (seg.isBus ? 'Barramento desenergizado' : 'Trecho desenergizado'))
+    : `SEL 751 (${relayDispName}) · ${curveDialTxt}`);
   setField('txtCurrentPickup', `${shot1.pickup} A (M = ${shot1.multiple.toFixed(2)} × Ip)`);
   setField('txtFaultRecloseCycle', hasReclose
     ? `${relay.cycle} (${en ? 'dead' : 'morto'}: ${fmtDec(relay.deadTime, 1)} s)`
-    : (en ? '1I (No reclose)' : '1I (Sem religamento)'));
+    : (seg.isBus ? (en ? 'Locked out (No reclose on busbar)' : 'Bloqueado (Sem religamento em barra)') : (en ? '1I (No reclose)' : '1I (Sem religamento)')));
 
   // Textos enxutos da Aba 3 (Trecho da Rede)
   const normalSrcObj = SOURCES[seg.normalSource];
@@ -1643,13 +1658,15 @@ function updateDidacticPanel() {
 
   const loadPct = fmtDec((seg.load / seg.amp) * 100, 1);
   const marginAmps = Math.max(0, seg.amp - seg.load);
-  const lenFmt = typeof formatSegmentLength === 'function' ? formatSegmentLength(seg.length) : `${fmtA(seg.length)} m`;
+  const lenFmt = seg.isBus
+    ? (en ? 'Substation bus node (0 m)' : 'Nó concentrado · Barra (0 m)')
+    : (typeof formatSegmentLength === 'function' ? formatSegmentLength(seg.length) : `${fmtA(seg.length)} m`);
   const cableDisplay = en
     ? String(seg.cable).replace(/\bCabo\b/gi, 'Cable').replace(/\bCobre nu\b/gi, 'Bare Copper').replace(/\bProtegido\b/gi, 'Covered')
     : seg.cable;
 
-  setField('txtSecId', `${seg.id} · ${feederDisplay}`);
-  setField('txtSecNormalSource', `${normalSrcName} · ${en ? 'Tie' : 'Socorro'}: ${supportSrcName}`);
+  setField('txtSecId', seg.isBus ? `${en ? seg.labelEn : seg.labelPt}` : `${seg.id} · ${feederDisplay}`);
+  setField('txtSecNormalSource', seg.isBus ? normalSrcName : `${normalSrcName} · ${en ? 'Tie' : 'Socorro'}: ${supportSrcName}`);
   setField('txtSecLength', `${lenFmt} · ${cableDisplay}`);
   setField('txtSecLoad', en
     ? `${seg.load} / ${seg.amp} A (${loadPct}% · ${marginAmps} A free)`
@@ -1662,7 +1679,9 @@ function updateDidacticPanel() {
   setField('txtSecIsolateSwitches', seg.isolateSwitches.join(', '));
   setField('txtSecTieSwitch', seg.tieSwitch
     ? `${seg.tieSwitch} (${en ? 'NO' : 'NA'})`
-    : (en ? 'None (upstream only)' : 'Sem interligação (montante)'));
+    : (seg.isBus
+        ? (en ? 'N/A (Substation busbar)' : 'N/A (Barramento de subestação)')
+        : (en ? 'None (upstream only)' : 'Sem interligação (montante)')));
 
   renderRelayTccCurve(currentFaultSegment, activeCurrent, isGround, selectedFaultType);
   renderSegmentGeometry(currentFaultSegment);

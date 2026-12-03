@@ -103,7 +103,7 @@ function tccClosestRectPoint(rect, tx, ty) {
 }
 
 function resolveDisplayRelayId(segKey, activeCurrent, isGround) {
-  const seg = SEGMENTS_DATA[segKey];
+  const seg = typeof getFaultTargetData === 'function' ? getFaultTargetData(segKey) : SEGMENTS_DATA[segKey];
   if (activeSimRibbonMode === 'manual' && typeof evaluateProtectionCoordination === 'function') {
     const snap = typeof simPrePlayEquipmentSnapshot !== 'undefined' && simPrePlayEquipmentSnapshot
       ? simPrePlayEquipmentSnapshot
@@ -331,7 +331,7 @@ function buildRelayTccSvg(params, options = {}) {
   const { segKey, activeCurrent, isGround, faultType } = params;
   const expanded = Boolean(options.expanded);
 
-  const seg = SEGMENTS_DATA[segKey];
+  const seg = typeof getFaultTargetData === 'function' ? getFaultTargetData(segKey) : SEGMENTS_DATA[segKey];
   if (!seg) return null;
 
   const relayId = resolveDisplayRelayId(segKey, activeCurrent, isGround);
@@ -341,6 +341,7 @@ function buildRelayTccSvg(params, options = {}) {
   const td = elem.dial;
   const inst = elem.inst;
   const instDelay = elem.instDelay || 0.05;
+  const isNI = elem.curve === 'NI';
   const hasInst = relay.shots && relay.shots[0] === 'I' && inst > 0;
 
   const shot1 = calculateRelayShotTime(relayId, activeCurrent, isGround, (relay.shots && relay.shots[0]) || 'I');
@@ -357,7 +358,7 @@ function buildRelayTccSvg(params, options = {}) {
 
   // Escala Log-Log
   const xMin = isGround ? 10.0 : 100.0;
-  const xMax = 10000.0;
+  const xMax = (activeCurrent > 9200 || seg.isBus) ? 20000.0 : 10000.0;
   const yMin = 0.04;
   const yMax = 10.0;
 
@@ -407,11 +408,11 @@ function buildRelayTccSvg(params, options = {}) {
 
   // Ticks dos Eixos
   const xTicks = isGround
-    ? [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000]
-    : [100, 200, 300, 500, 700, 1000, 2000, 3000, 5000, 7000, 10000];
+    ? [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, ...(xMax > 10000 ? [20000] : [])]
+    : [100, 200, 300, 500, 700, 1000, 2000, 3000, 5000, 7000, 10000, ...(xMax > 10000 ? [20000] : [])];
   const xLabels = isGround
-    ? { 10: '10', 50: '50', 100: '100', 500: '500', 1000: '1k', 5000: '5k', 10000: '10k' }
-    : { 100: '100', 200: '200', 500: '500', 1000: '1k', 2000: '2k', 5000: '5k', 10000: '10k' };
+    ? { 10: '10', 50: '50', 100: '100', 500: '500', 1000: '1k', 5000: '5k', 10000: '10k', ...(xMax > 10000 ? { 20000: '20k' } : {}) }
+    : { 100: '100', 200: '200', 500: '500', 1000: '1k', 2000: '2k', 5000: '5k', 10000: '10k', ...(xMax > 10000 ? { 20000: '20k' } : {}) };
 
   const yTicks = [0.04, 0.05, 0.07, 0.1, 0.2, 0.3, 0.5, 0.7, 1.0, 2.0, 3.0, 5.0, 7.0, 10.0];
   const yLabels = { 0.05: '0.05', 0.1: '0.1', 0.2: '0.2', 0.5: '0.5', 1.0: '1', 2.0: '2', 5.0: '5', 10.0: '10' };
@@ -448,8 +449,17 @@ function buildRelayTccSvg(params, options = {}) {
     }
   });
 
-  // Cálculo dos Pontos da Curva Parametrizada
-  const mStart = 1.0 + (13.5 * td) / (yMax - 0.063);
+  // Cálculo dos Pontos da Curva Parametrizada (IEC NI ou MI)
+  const calcTimedTotalSec = (curI) => {
+    const mult = Math.min(30.0, Math.max(1.01, curI / ip));
+    const tCurve = isNI
+      ? td * (0.14 / (Math.pow(mult, 0.02) - 1.0))
+      : td * (13.5 / (mult - 1.0));
+    return tCurve + 0.063;
+  };
+  const mStart = isNI
+    ? Math.pow(1.0 + (0.14 * td) / Math.max(0.05, yMax - 0.063), 50)
+    : 1.0 + (13.5 * td) / (yMax - 0.063);
   const iStart = Math.max(xMin, mStart * ip);
   const cutoffInst = (hasInst && inst < xMax) ? inst : xMax;
 
@@ -461,8 +471,7 @@ function buildRelayTccSvg(params, options = {}) {
     const logCutoff = Math.log10(cutoffInst);
     for (let s = 0; s <= steps; s++) {
       const curI = Math.pow(10, logStart + (logCutoff - logStart) * (s / steps));
-      const mult = Math.min(30.0, Math.max(1.01, curI / ip));
-      const tSec = td * (13.5 / (mult - 1.0)) + 0.063;
+      const tSec = calcTimedTotalSec(curI);
       const sx = toSvgX(curI);
       const sy = toSvgY(tSec);
       mainCurvePts.push([sx, sy]);
@@ -470,8 +479,7 @@ function buildRelayTccSvg(params, options = {}) {
     }
   } else {
     const startI = Math.min(xMax, Math.max(xMin, iStart));
-    const mult = Math.min(30.0, Math.max(1.01, startI / ip));
-    const tSec = td * (13.5 / (mult - 1.0)) + 0.063;
+    const tSec = calcTimedTotalSec(startI);
     const sx = toSvgX(startI);
     const sy = toSvgY(tSec);
     mainCurvePts.push([sx, sy]);
@@ -490,14 +498,12 @@ function buildRelayTccSvg(params, options = {}) {
     hoverPts.push({ x: xInst, y: y50, iVal: inst, tSec: t50, region: 'inst' });
     hoverPts.push({ x: xMaxSvg, y: y50, iVal: xMax, tSec: t50, region: 'inst' });
 
-    const instStartMult = Math.min(30.0, Math.max(1.01, inst / ip));
-    dashedCurvePts.push([xInst, toSvgY(td * (13.5 / (instStartMult - 1.0)) + 0.063)]);
+    dashedCurvePts.push([xInst, toSvgY(calcTimedTotalSec(inst))]);
     const logCutoff = Math.log10(cutoffInst);
     const logEnd = Math.log10(xMax);
     for (let s = 1; s <= 24; s++) {
       const curI = Math.pow(10, logCutoff + (logEnd - logCutoff) * (s / 24));
-      const mult = Math.min(30.0, Math.max(1.01, curI / ip));
-      const tSec = td * (13.5 / (mult - 1.0)) + 0.063;
+      const tSec = calcTimedTotalSec(curI);
       dashedCurvePts.push([toSvgX(curI), toSvgY(tSec)]);
     }
   }
@@ -787,13 +793,14 @@ function buildRelayTccSvg(params, options = {}) {
 function renderTccExpandedModalContent() {
   if (!lastTccRenderParams) return;
   const { segKey, activeCurrent, isGround, faultType } = lastTccRenderParams;
-  const seg = SEGMENTS_DATA[segKey];
+  const seg = typeof getFaultTargetData === 'function' ? getFaultTargetData(segKey) : SEGMENTS_DATA[segKey];
   if (!seg) return;
 
   const relayId = resolveDisplayRelayId(segKey, activeCurrent, isGround);
   const relay = RELAYS_DATA[relayId] || RELAYS_DATA['21I7'];
   const elem = isGround ? relay.ground : relay.phase;
   const td = elem.dial;
+  const isNI = elem.curve === 'NI';
   const hasInst = relay.shots && relay.shots[0] === 'I' && elem.inst > 0;
   const shot1 = calculateRelayShotTime(relayId, activeCurrent, isGround, (relay.shots && relay.shots[0]) || 'I');
 
@@ -801,20 +808,24 @@ function renderTccExpandedModalContent() {
   const formattedCurrent = faultType === 'FTm'
     ? `${fmtNum(activeCurrent, 1)} A`
     : `${fmtInt(activeCurrent)} A`;
-  const feederDisplay = en ? String(seg.feeder).replace(/^Alimentador\b/, 'Feeder') : seg.feeder;
+  const feederDisplay = en ? String(seg.feederEn || seg.feeder).replace(/^Alimentador\b/, 'Feeder') : seg.feeder;
 
   const subtitleEl = document.getElementById('tccModalSubtitle');
   if (subtitleEl) {
-    subtitleEl.textContent = en
-      ? `Section ${seg.id} (${feederDisplay}) · Fault ${faultType} · Operating: ${relayId}`
-      : `Trecho ${seg.id} (${seg.feeder}) · Falta ${faultType} · Atuante: ${relayId}`;
+    subtitleEl.textContent = seg.isBus
+      ? (en
+        ? `${seg.labelEn || seg.feederEn} · Fault ${faultType} · Operating: ${relay.label || relayId}`
+        : `${seg.labelPt || seg.feeder} · Falta ${faultType} · Atuante: ${relay.label || relayId}`)
+      : (en
+        ? `Section ${seg.id} (${feederDisplay}) · Fault ${faultType} · Operating: ${relayId}`
+        : `Trecho ${seg.id} (${seg.feeder}) · Falta ${faultType} · Atuante: ${relayId}`);
   }
 
   const badgesEl = document.getElementById('tccModalBadges');
   if (badgesEl) {
     badgesEl.innerHTML = `
-      <span class="tcc-badge">SEL 751 (${relayId})</span>
-      <span class="tcc-badge">${en ? 'IEC VI' : 'IEC MI'} (TD = ${fmtNum(td, 2)})</span>
+      <span class="tcc-badge">SEL 751 (${relay.label || relayId})</span>
+      <span class="tcc-badge">${en ? (isNI ? 'IEC SI' : 'IEC VI') : (isNI ? 'IEC NI' : 'IEC MI')} (TD = ${fmtNum(td, 2)})</span>
       <span class="tcc-badge">${isGround ? (en ? 'Ground (50N/51N)' : 'Neutro (50N/51N)') : (en ? 'Phase (50/51)' : 'Fase (50/51)')}</span>
     `;
   }
@@ -895,7 +906,7 @@ function renderRelayTccCurve(segKey, activeCurrent, isGround, faultType) {
   const summaryEl = document.getElementById('tccPointSummary');
   if (!container || !summaryEl) return;
 
-  const seg = SEGMENTS_DATA[segKey];
+  const seg = typeof getFaultTargetData === 'function' ? getFaultTargetData(segKey) : SEGMENTS_DATA[segKey];
   if (!seg) return;
 
   lastTccRenderParams = { segKey, activeCurrent, isGround, faultType };
@@ -905,19 +916,17 @@ function renderRelayTccCurve(segKey, activeCurrent, isGround, faultType) {
   const relay = RELAYS_DATA[relayId] || RELAYS_DATA['21I7'];
   const elem = isGround ? relay.ground : relay.phase;
   const td = elem.dial;
+  const isNI = elem.curve === 'NI';
 
   // Atualiza Badges Superiores
   const relayBadge = document.getElementById('tccRelayBadge');
   const curveBadge = document.getElementById('tccCurveBadge');
   const elemBadge = document.getElementById('tccElemBadge');
-  if (relayBadge) relayBadge.textContent = `${relayId.startsWith('21') ? 'IED SEL 751' : (en ? 'Recloser' : 'Religador')} (${relayId})`;
-  if (curveBadge) curveBadge.textContent = `${en ? 'IEC Very Inverse' : 'IEC Muito Inversa'} (TD = ${fmtNum(td, 2)})`;
+  if (relayBadge) relayBadge.textContent = `${(relayId.startsWith('21') || relayId.startsWith('01')) ? 'IED SEL 751' : (en ? 'Recloser' : 'Religador')} (${relay.label || relayId})`;
+  if (curveBadge) curveBadge.textContent = `${en ? (isNI ? 'IEC Standard Inverse' : 'IEC Very Inverse') : (isNI ? 'IEC Normalmente Inversa' : 'IEC Muito Inversa')} (TD = ${fmtNum(td, 2)})`;
   if (elemBadge) elemBadge.textContent = isGround ? (en ? 'Ground Protection (50N/51N)' : 'Proteção Neutro (50N/51N)') : (en ? 'Phase Protection (50/51)' : 'Proteção Fase (50/51)');
 
   const shot1 = calculateRelayShotTime(relayId, activeCurrent, isGround, relay.shots[0] || 'I');
-  const formattedCurrent = faultType === 'FTm'
-    ? `${fmtNum(activeCurrent, 1)} A`
-    : `${fmtInt(activeCurrent)} A`;
 
   const hoverMeta = {};
   const svgHtml = buildRelayTccSvg(lastTccRenderParams, { expanded: false, metaOut: hoverMeta });
@@ -947,13 +956,105 @@ function switchGeoStructure(segKey, type) {
   renderSegmentGeometry(segKey, type);
 }
 
+function getBusbarGeometrySvg(seg) {
+  const gs = getGeoSvgFontScale();
+  const fPhase = Math.min(9.5, 7 * gs).toFixed(1);
+  const fDim = (7.5 * gs).toFixed(1);
+  const fGround = (7 * gs).toFixed(1);
+  const boxW = Math.min(182, Math.round(146 + (gs - 1) * 90));
+  const boxX = 350 - boxW;
+  const boxCenterX = boxX + boxW / 2;
+  const rowH = Math.round(9.5 * (0.85 + 0.15 * gs));
+  const boxH = Math.max(29, rowH * 3 + 2);
+  const boxY = 197 - boxH;
+  const yR1 = boxY + Math.round(rowH * 0.78);
+  const yR2 = boxY + rowH + Math.round(rowH * 0.78);
+  const yR3 = boxY + rowH * 2 + Math.round(rowH * 0.78);
+  const subLabel = (seg && seg.normalSource) ? `SE ${seg.normalSource}` : 'SE AQZ';
+
+  const drawPostInsulator = (cx) => `
+    <rect x="${cx - 9}" y="94" width="18" height="4" fill="#64748b" stroke="#1e293b" stroke-width="0.9"/>
+    <path d="M ${cx - 7} 94 L ${cx + 7} 94 L ${cx + 5} 86 L ${cx - 5} 86 Z" fill="#6b2f11" stroke="#291508" stroke-width="0.9"/>
+    <path d="M ${cx - 8} 86 L ${cx + 8} 86 L ${cx + 5} 79 L ${cx - 5} 79 Z" fill="#78350f" stroke="#291508" stroke-width="0.9"/>
+    <path d="M ${cx - 8} 79 L ${cx + 8} 79 L ${cx + 5} 72 L ${cx - 5} 72 Z" fill="#9a3412" stroke="#291508" stroke-width="0.9"/>
+    <rect x="${cx - 6}" y="68" width="12" height="4" fill="#64748b" stroke="#1e293b" stroke-width="0.8"/>
+  `;
+
+  return `
+    <svg viewBox="0 0 360 205" xmlns="http://www.w3.org/2000/svg" style="width: 100%; height: auto; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+      <defs>
+        <marker id="cadArrowBus" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+          <path d="M 0 2 L 9 5 L 0 8 z" fill="#1e293b"/>
+        </marker>
+      </defs>
+      <rect width="100%" height="100%" fill="#ffffff"/>
+      <rect x="5" y="5" width="350" height="195" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+      <rect x="7.5" y="7.5" width="345" height="190" fill="none" stroke="#cbd5e1" stroke-width="0.6"/>
+
+      <!-- Piso da Subestação / Base de Concreto -->
+      <line x1="15" y1="195" x2="345" y2="195" stroke="#475569" stroke-width="1.2"/>
+      <text x="18" y="191" text-anchor="start" fill="#64748b" font-size="${fGround}px" font-weight="400">PÁTIO 13,8 kV (${subLabel})</text>
+
+      <!-- Pilares de Concreto do Pórtico de Barramento -->
+      <rect x="55" y="108" width="14" height="87" fill="#d1d5db" stroke="#334155" stroke-width="1.1"/>
+      <rect x="275" y="108" width="14" height="87" fill="#d1d5db" stroke="#334155" stroke-width="1.1"/>
+      <!-- Viga Metálica Galvanizada de Suporte dos Isoladores Pedestal -->
+      <rect x="48" y="98" width="248" height="11" rx="1" fill="#64748b" stroke="#0f172a" stroke-width="1.2"/>
+      <line x1="50" y1="100" x2="294" y2="100" stroke="#94a3b8" stroke-width="0.8"/>
+
+      ${drawPostInsulator(90)}
+      ${drawPostInsulator(172)}
+      ${drawPostInsulator(254)}
+
+      <!-- Barras Rígidas Tubulares 13,8 kV -->
+      <circle cx="90" cy="60" r="8.5" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.5"/>
+      <circle cx="90" cy="60" r="5" fill="#e2e8f0" stroke="#475569" stroke-width="0.8"/>
+      <text x="90" y="62.5" text-anchor="middle" fill="#0f172a" font-size="${fPhase}px" font-weight="600">A</text>
+
+      <circle cx="172" cy="60" r="8.5" fill="#2563eb" stroke="#1e3a8a" stroke-width="1.5"/>
+      <circle cx="172" cy="60" r="5" fill="#e2e8f0" stroke="#475569" stroke-width="0.8"/>
+      <text x="172" y="62.5" text-anchor="middle" fill="#0f172a" font-size="${fPhase}px" font-weight="600">B</text>
+
+      <circle cx="254" cy="60" r="8.5" fill="#16a34a" stroke="#14532d" stroke-width="1.5"/>
+      <circle cx="254" cy="60" r="5" fill="#e2e8f0" stroke="#475569" stroke-width="0.8"/>
+      <text x="254" y="62.5" text-anchor="middle" fill="#0f172a" font-size="${fPhase}px" font-weight="600">C</text>
+
+      <!-- Cotas Típicas entre Fases da Barra 13,8 kV -->
+      <line x1="90" y1="50" x2="90" y2="26" stroke="#64748b" stroke-width="0.7" stroke-dasharray="2,2"/>
+      <line x1="172" y1="50" x2="172" y2="26" stroke="#64748b" stroke-width="0.7" stroke-dasharray="2,2"/>
+      <line x1="254" y1="50" x2="254" y2="26" stroke="#64748b" stroke-width="0.7" stroke-dasharray="2,2"/>
+      <line x1="93" y1="30" x2="169" y2="30" stroke="#1e293b" stroke-width="1" marker-start="url(#cadArrowBus)" marker-end="url(#cadArrowBus)"/>
+      <rect x="111" y="22" width="40" height="14" fill="#ffffff" stroke="#94a3b8" stroke-width="0.6"/>
+      <text x="131" y="32" text-anchor="middle" fill="#0f172a" font-size="${fDim}px" font-weight="500">0,80 m</text>
+      <line x1="175" y1="30" x2="251" y2="30" stroke="#1e293b" stroke-width="1" marker-start="url(#cadArrowBus)" marker-end="url(#cadArrowBus)"/>
+      <rect x="193" y="22" width="40" height="14" fill="#ffffff" stroke="#94a3b8" stroke-width="0.6"/>
+      <text x="213" y="32" text-anchor="middle" fill="#0f172a" font-size="${fDim}px" font-weight="500">0,80 m</text>
+
+      <!-- Carimbo CAD -->
+      <rect x="${boxX}" y="${boxY}" width="${boxW}" height="${boxH}" fill="#f8fafc" stroke="#475569" stroke-width="0.9"/>
+      <line x1="${boxX}" y1="${boxY + rowH}" x2="350" y2="${boxY + rowH}" stroke="#cbd5e1" stroke-width="0.6"/>
+      <line x1="${boxX}" y1="${boxY + rowH * 2}" x2="350" y2="${boxY + rowH * 2}" stroke="#cbd5e1" stroke-width="0.6"/>
+      <text x="${boxCenterX.toFixed(1)}" y="${yR1}" text-anchor="middle" fill="#1e293b" font-size="${(6.2 * gs).toFixed(1)}px" font-weight="500">BARRAMENTO 13,8 kV (${subLabel})</text>
+      <text x="${boxCenterX.toFixed(1)}" y="${yR2}" text-anchor="middle" fill="#334155" font-size="${(5.8 * gs).toFixed(1)}px" font-weight="400">ISOLADORES PEDESTAL MARRONS</text>
+      <text x="${boxCenterX.toFixed(1)}" y="${yR3}" text-anchor="middle" fill="#0284c7" font-size="${(6.3 * gs).toFixed(1)}px" font-weight="600">NÓ DE BARRA (Z_linha = 0)</text>
+    </svg>
+  `;
+}
+
 function renderSegmentGeometry(segKey, forcedType = null) {
   const container = document.getElementById('geoSvgContainer');
   const pillsContainer = document.getElementById('geoPillsContainer');
   if (!container || !pillsContainer) return;
 
-  const seg = SEGMENTS_DATA[segKey];
+  const seg = typeof getFaultTargetData === 'function' ? getFaultTargetData(segKey) : SEGMENTS_DATA[segKey];
   if (!seg) return;
+
+  if (seg.isBus) {
+    pillsContainer.style.display = 'none';
+    pillsContainer.innerHTML = '';
+    container.innerHTML = getBusbarGeometrySvg(seg);
+    return;
+  }
 
   const en = typeof isEn === 'function' && isEn();
   const cableLower = (seg.cable || '').toLowerCase();
@@ -1523,10 +1624,17 @@ function getCoordinogramBusBreakerLabel() {
 
 function getCoordinogramHeaderMeta(segKey, path, fallbackCfg) {
   const en = typeof isEn === 'function' && isEn();
+  const targetSeg = typeof getFaultTargetData === 'function' ? getFaultTargetData(segKey) : null;
   if (!path || !path.energized) {
     return {
-      title: en ? 'De-energized Section' : 'Trecho Desenergizado',
+      title: en ? (targetSeg && targetSeg.isBus ? 'De-energized Busbar' : 'De-energized Section') : (targetSeg && targetSeg.isBus ? 'Barramento Desenergizado' : 'Trecho Desenergizado'),
       ref: en ? 'No supply' : 'Sem alimentação'
+    };
+  }
+  if (targetSeg && targetSeg.isBus && path.isBus) {
+    return {
+      title: en ? (targetSeg.feederEn || targetSeg.feeder) : targetSeg.feeder,
+      ref: 'Tab. 4.13'
     };
   }
   if (path.source === 'AQZ') {

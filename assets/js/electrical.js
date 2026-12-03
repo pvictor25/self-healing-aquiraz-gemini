@@ -58,9 +58,13 @@ function computeZoneElectricalStates() {
     }
   });
 
+  const outages = typeof busOutages !== 'undefined' && busOutages ? busOutages : {};
   const aqzEnergized =
-    (getSwitchState('TR1_L') === 'closed' && getSwitchState('TR1_R') === 'closed') ||
-    (getSwitchState('TR2_L') === 'closed' && getSwitchState('TR2_R') === 'closed');
+    !outages.AQZ &&
+    ((getSwitchState('TR1_L') === 'closed' && getSwitchState('TR1_R') === 'closed') ||
+      (getSwitchState('TR2_L') === 'closed' && getSwitchState('TR2_R') === 'closed'));
+  const esbEnergized = !outages.ESB;
+  const agfEnergized = !outages.AGF;
 
   const fedBy = {};
   const queue = [];
@@ -69,10 +73,14 @@ function computeZoneElectricalStates() {
     fedBy['SRC_AQZ'] = 'AQZ';
     queue.push('SRC_AQZ');
   }
-  fedBy['SRC_ESB'] = 'ESB';
-  queue.push('SRC_ESB');
-  fedBy['SRC_AGF'] = 'AGF';
-  queue.push('SRC_AGF');
+  if (esbEnergized) {
+    fedBy['SRC_ESB'] = 'ESB';
+    queue.push('SRC_ESB');
+  }
+  if (agfEnergized) {
+    fedBy['SRC_AGF'] = 'AGF';
+    queue.push('SRC_AGF');
+  }
 
   while (queue.length > 0) {
     const curr = queue.shift();
@@ -86,8 +94,14 @@ function computeZoneElectricalStates() {
   }
 
   const zoneStates = {};
+  const busFaultSrcMap = { BUS_AQZ: 'SRC_AQZ', BUS_ESB: 'SRC_ESB', BUS_AGF: 'SRC_AGF' };
+  const activeBusFaultNode = (!faultClearedByReclose && currentFaultSegment) ? busFaultSrcMap[currentFaultSegment] : null;
   ['SRC_AQZ', 'SRC_ESB', 'SRC_AGF'].forEach((s) => {
-    zoneStates[s] = fedBy[s] ? 'energized' : 'deenergized';
+    if (activeBusFaultNode === s) {
+      zoneStates[s] = 'faulted';
+    } else {
+      zoneStates[s] = fedBy[s] ? 'energized' : 'deenergized';
+    }
   });
 
   Object.keys(SEGMENTS_DATA).forEach((segId) => {
@@ -133,9 +147,13 @@ function computeSegmentCurrentFlows() {
     }
   });
 
+  const outages = typeof busOutages !== 'undefined' && busOutages ? busOutages : {};
   const aqzEnergized =
-    (getSwitchState('TR1_L') === 'closed' && getSwitchState('TR1_R') === 'closed') ||
-    (getSwitchState('TR2_L') === 'closed' && getSwitchState('TR2_R') === 'closed');
+    !outages.AQZ &&
+    ((getSwitchState('TR1_L') === 'closed' && getSwitchState('TR1_R') === 'closed') ||
+      (getSwitchState('TR2_L') === 'closed' && getSwitchState('TR2_R') === 'closed'));
+  const esbEnergized = !outages.ESB;
+  const agfEnergized = !outages.AGF;
 
   const fedBy = {};
   const parent = {};
@@ -148,13 +166,16 @@ function computeSegmentCurrentFlows() {
     parent['SRC_AQZ'] = null;
     queue.push('SRC_AQZ');
   }
-  fedBy['SRC_ESB'] = 'ESB';
-  parent['SRC_ESB'] = null;
-  queue.push('SRC_ESB');
-
-  fedBy['SRC_AGF'] = 'AGF';
-  parent['SRC_AGF'] = null;
-  queue.push('SRC_AGF');
+  if (esbEnergized) {
+    fedBy['SRC_ESB'] = 'ESB';
+    parent['SRC_ESB'] = null;
+    queue.push('SRC_ESB');
+  }
+  if (agfEnergized) {
+    fedBy['SRC_AGF'] = 'AGF';
+    parent['SRC_AGF'] = null;
+    queue.push('SRC_AGF');
+  }
 
   while (queue.length > 0) {
     const curr = queue.shift();
@@ -183,14 +204,15 @@ function computeSegmentCurrentFlows() {
     subtreeLoad[node] = total;
   }
 
+  const faultTargetNode = (typeof getFaultTargetData === 'function' && getFaultTargetData(currentFaultSegment)?.busNodeId) || currentFaultSegment;
   const faultPathSet = {};
   let faultFlowCurrent = 0;
-  if (currentFaultSegment && !faultClearedByReclose && fedBy[currentFaultSegment] && typeof getActiveFaultCurrentInfo === 'function') {
+  if (currentFaultSegment && !faultClearedByReclose && fedBy[faultTargetNode] && typeof getActiveFaultCurrentInfo === 'function') {
     const info = getActiveFaultCurrentInfo(currentFaultSegment);
     if (info && info.activeCurrent > 0) {
       faultFlowCurrent = info.activeCurrent;
-      let curr = currentFaultSegment;
-      while (curr && SEGMENTS_DATA[curr]) {
+      let curr = faultTargetNode;
+      while (curr) {
         faultPathSet[curr] = true;
         curr = parent[curr];
       }
@@ -219,7 +241,19 @@ function computeSegmentCurrentFlows() {
     };
   });
 
-  return { byZone, fedBy };
+  ['SRC_AQZ', 'SRC_ESB', 'SRC_AGF'].forEach((srcId) => {
+    const energized = Boolean(fedBy[srcId]);
+    const isFaultFlow = Boolean(faultPathSet[srcId]);
+    byZone[srcId] = {
+      current: energized ? (isFaultFlow ? faultFlowCurrent : (subtreeLoad[srcId] || 0)) : 0,
+      isFaultFlow,
+      state: zoneStates[srcId] || (energized ? 'energized' : 'deenergized'),
+      dir: 1,
+      fedBy: fedBy[srcId] || null
+    };
+  });
+
+  return { byZone, fedBy, parent, subtreeLoad };
 }
 
 /* ==========================================================================
@@ -238,14 +272,20 @@ function getSwitchStateFrom(swId, customEq) {
 function mapRelayIdToSwitchId(relayId) {
   if (!relayId) return null;
   if (relayId === 'RL3_G1' || relayId === 'RL3_G2') return 'RL3';
+  if (relayId === '01Z1') return 'TR1_R';
+  if (relayId === '01Z2') return 'TR2_R';
   return relayId;
 }
 
 function traceEnergizedPathToSegment(segKey, customEq = null) {
-  const seg = SEGMENTS_DATA[segKey];
+  const seg = typeof getFaultTargetData === 'function' ? getFaultTargetData(segKey) : SEGMENTS_DATA[segKey];
   if (!seg) {
     return { energized: false, source: null, segmentsPath: [], switchIds: [], relayIds: [], entryFromLeft: true };
   }
+
+  const targetNode = seg.busNodeId || segKey;
+  const ignoreOutages = customEq !== null;
+  const outages = (!ignoreOutages && typeof busOutages !== 'undefined' && busOutages) ? busOutages : {};
 
   const adj = {};
   const addEdge = (u, v, sw) => {
@@ -264,9 +304,11 @@ function traceEnergizedPathToSegment(segKey, customEq = null) {
     }
   });
 
-  const aqzEnergized =
-    (getSwitchStateFrom('TR1_L', customEq) === 'closed' && getSwitchStateFrom('TR1_R', customEq) === 'closed') ||
-    (getSwitchStateFrom('TR2_L', customEq) === 'closed' && getSwitchStateFrom('TR2_R', customEq) === 'closed');
+  const tr1On = getSwitchStateFrom('TR1_L', customEq) === 'closed' && getSwitchStateFrom('TR1_R', customEq) === 'closed';
+  const tr2On = getSwitchStateFrom('TR2_L', customEq) === 'closed' && getSwitchStateFrom('TR2_R', customEq) === 'closed';
+  const aqzEnergized = !outages.AQZ && (tr1On || tr2On);
+  const esbEnergized = !outages.ESB;
+  const agfEnergized = !outages.AGF;
 
   const fedBy = {};
   const parent = {};
@@ -279,19 +321,22 @@ function traceEnergizedPathToSegment(segKey, customEq = null) {
     parentSw['SRC_AQZ'] = null;
     queue.push('SRC_AQZ');
   }
-  fedBy['SRC_ESB'] = 'ESB';
-  parent['SRC_ESB'] = null;
-  parentSw['SRC_ESB'] = null;
-  queue.push('SRC_ESB');
-
-  fedBy['SRC_AGF'] = 'AGF';
-  parent['SRC_AGF'] = null;
-  parentSw['SRC_AGF'] = null;
-  queue.push('SRC_AGF');
+  if (esbEnergized) {
+    fedBy['SRC_ESB'] = 'ESB';
+    parent['SRC_ESB'] = null;
+    parentSw['SRC_ESB'] = null;
+    queue.push('SRC_ESB');
+  }
+  if (agfEnergized) {
+    fedBy['SRC_AGF'] = 'AGF';
+    parent['SRC_AGF'] = null;
+    parentSw['SRC_AGF'] = null;
+    queue.push('SRC_AGF');
+  }
 
   while (queue.length > 0) {
     const curr = queue.shift();
-    if (curr === segKey) break;
+    if (curr === targetNode) break;
     const neighbors = adj[curr] || [];
     for (let i = 0; i < neighbors.length; i++) {
       const edge = neighbors[i];
@@ -304,16 +349,73 @@ function traceEnergizedPathToSegment(segKey, customEq = null) {
     }
   }
 
-  if (!fedBy[segKey]) {
+  if (!fedBy[targetNode]) {
     return { energized: false, source: null, segmentsPath: [], switchIds: [], relayIds: [], entryFromLeft: true };
+  }
+
+  if (seg.isBus && targetNode === 'SRC_AQZ' && fedBy['SRC_AQZ'] === 'AQZ') {
+    const switchesToOpen = [];
+    const badgeKeys = [];
+    if (tr1On) { switchesToOpen.push('TR1_R'); badgeKeys.push('01Z1'); }
+    if (tr2On) { switchesToOpen.push('TR2_R'); badgeKeys.push('01Z2'); }
+    const relayId = tr2On ? '01Z2' : '01Z1';
+    return {
+      energized: true,
+      isBus: true,
+      busKey: 'BUS_AQZ',
+      source: 'AQZ',
+      segmentsPath: [],
+      switchIds: switchesToOpen.slice(),
+      switchesToOpen,
+      badgeKeys,
+      relayIds: [relayId],
+      entryFromLeft: true
+    };
+  }
+
+  if (seg.isBus && targetNode === 'SRC_ESB' && fedBy['SRC_ESB'] === 'ESB') {
+    const esbSw = [];
+    if (getSwitchStateFrom('21S7', customEq) === 'closed') esbSw.push('21S7');
+    if (getSwitchStateFrom('21S1', customEq) === 'closed') esbSw.push('21S1');
+    return {
+      energized: true,
+      isBus: true,
+      busKey: 'BUS_ESB',
+      source: 'ESB',
+      segmentsPath: [],
+      switchIds: esbSw.slice(),
+      switchesToOpen: esbSw,
+      badgeKeys: esbSw.slice(),
+      busOutageSource: 'ESB',
+      relayIds: ['01Z_ESB'],
+      entryFromLeft: true
+    };
+  }
+
+  if (seg.isBus && targetNode === 'SRC_AGF' && fedBy['SRC_AGF'] === 'AGF') {
+    const agfSw = [];
+    if (getSwitchStateFrom('21I2', customEq) === 'closed') agfSw.push('21I2');
+    return {
+      energized: true,
+      isBus: true,
+      busKey: 'BUS_AGF',
+      source: 'AGF',
+      segmentsPath: [],
+      switchIds: agfSw.slice(),
+      switchesToOpen: agfSw,
+      badgeKeys: agfSw.slice(),
+      busOutageSource: 'AGF',
+      relayIds: ['01Z_AGF'],
+      entryFromLeft: true
+    };
   }
 
   const segmentsPathRev = [];
   const switchIds = []; // Do mais próximo da falta até a subestação alimentadora
   const relayIds = [];
 
-  let curr = segKey;
-  while (curr && !curr.startsWith('SRC_')) {
+  let curr = targetNode;
+  while (curr && (!curr.startsWith('SRC_') || curr === targetNode)) {
     if (SEGMENTS_DATA[curr]) {
       segmentsPathRev.push(curr);
     }
@@ -329,21 +431,24 @@ function traceEnergizedPathToSegment(segKey, customEq = null) {
         relayIds.push(relayId);
       }
     }
+    if (!pNode) break;
     curr = pNode;
   }
 
   return {
     energized: true,
-    source: fedBy[segKey],
+    isBus: Boolean(seg.isBus),
+    busKey: seg.isBus ? segKey : null,
+    source: fedBy[targetNode],
     segmentsPath: segmentsPathRev.reverse(),
     switchIds,
     relayIds,
-    entryFromLeft: parent[segKey] === LEFT_NEIGHBOR_BY_SEGMENT[segKey]
+    entryFromLeft: seg.isBus ? true : (parent[targetNode] === LEFT_NEIGHBOR_BY_SEGMENT[targetNode])
   };
 }
 
 function calculateShortCircuitForSegment(segKey, fractionOverride, eqSnapshot = null) {
-  const seg = SEGMENTS_DATA[segKey];
+  const seg = typeof getFaultTargetData === 'function' ? getFaultTargetData(segKey) : SEGMENTS_DATA[segKey];
   if (!seg) return null;
 
   const frac = (typeof fractionOverride === 'number' && !isNaN(fractionOverride))
@@ -475,7 +580,7 @@ function getUpstreamRelayChain(segKey, eqSnapshot = null) {
     const path = traceEnergizedPathToSegment(segKey, eqSnapshot);
     if (!path.energized) return [];
     const chain = path.relayIds.slice();
-    if (path.source === 'AQZ') {
+    if (!path.isBus && path.source === 'AQZ') {
       const trId = ['T8', 'T9', 'T12', 'T13', 'T14'].includes(segKey) ? 'TR2' : 'TR1';
       chain.push(trId);
     }
@@ -501,10 +606,10 @@ function getUpstreamRelayChain(segKey, eqSnapshot = null) {
     T16: ['RS7', '21I2']
   };
   if (chains[segKey]) return chains[segKey].slice();
-  const seg = SEGMENTS_DATA[segKey];
+  const seg = typeof getFaultTargetData === 'function' ? getFaultTargetData(segKey) : SEGMENTS_DATA[segKey];
   if (!seg) return ['21I7'];
   const list = [seg.upstreamRelay];
-  if (seg.feederBreaker && seg.feederBreaker !== seg.upstreamRelay) {
+  if (!seg.isBus && seg.feederBreaker && seg.feederBreaker !== seg.upstreamRelay) {
     list.push(seg.feederBreaker);
   }
   return list;
@@ -581,8 +686,13 @@ function evaluateProtectionCoordination(segKey, activeCurrent, isGround, shotMod
         marginMs: c.shot.totalTimeMs - winner.shot.totalTimeMs
       }));
 
+    const isDirectBusWinner = Boolean(path.isBus && winner.idx === 0 && path.switchesToOpen);
     return {
       energized: true,
+      isBusPrimary: isDirectBusWinner,
+      switchesToOpen: isDirectBusWinner ? path.switchesToOpen.slice() : null,
+      badgeKeys: isDirectBusWinner && path.badgeKeys ? path.badgeKeys.slice() : null,
+      busOutageSource: isDirectBusWinner ? (path.busOutageSource || null) : null,
       chain: getUpstreamRelayChain(segKey, eqSnapshot),
       primaryId: winner.id,
       primarySwitchId: winner.switchId,

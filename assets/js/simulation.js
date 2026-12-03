@@ -40,7 +40,7 @@ function getEffectiveRelayIdForSegment(segKey, eqSnapshot = null) {
       return path.relayIds[0];
     }
   }
-  const seg = SEGMENTS_DATA[segKey];
+  const seg = typeof getFaultTargetData === 'function' ? getFaultTargetData(segKey) : SEGMENTS_DATA[segKey];
   return (seg && seg.upstreamRelay) ? seg.upstreamRelay : '21I7';
 }
 
@@ -523,8 +523,37 @@ function triggerGooseSlChain(segKey, ttlMs = 1800) {
   }
 }
 
+function formatRelayDisplayName(relayId, coord = null) {
+  if (coord && coord.isBusPrimary && coord.badgeKeys && coord.badgeKeys.length > 1) {
+    return coord.badgeKeys.join('/');
+  }
+  if (relayId === '01Z_ESB') return isEn() ? 'SE ESB (Bus)' : 'SE ESB (Barra)';
+  if (relayId === '01Z_AGF') return isEn() ? 'SE AGF (Bus)' : 'SE AGF (Barra)';
+  return relayId;
+}
+
+function applyTripActionFromCoord(coord, actingSwitchId, isLastShot) {
+  const switchesToTrip = (coord && coord.switchesToOpen && coord.switchesToOpen.length)
+    ? coord.switchesToOpen
+    : [actingSwitchId];
+  const badgeKeys = (coord && coord.badgeKeys && coord.badgeKeys.length)
+    ? coord.badgeKeys
+    : [actingSwitchId];
+  switchesToTrip.forEach((sw) => {
+    if (sw) setSwitchState(sw, 'open');
+  });
+  const badgeObj = { text: isLastShot ? (isEn() ? 'LCK' : 'BLQ') : 'TRIP', kind: isLastShot ? 'blq' : 'trip' };
+  badgeKeys.forEach((bk) => {
+    if (bk) activeRelayBadges[bk] = badgeObj;
+  });
+  if (coord && coord.busOutageSource && typeof busOutages !== 'undefined' && busOutages) {
+    busOutages[coord.busOutageSource] = true;
+  }
+}
+
 function buildStep1ResultDesc(seg, coord, shot, hasReclose) {
   const primaryId = (coord && coord.primaryId) ? coord.primaryId : seg.upstreamRelay;
+  const primaryDisp = formatRelayDisplayName(primaryId, coord);
   if (isEffectiveLogicalSelectivityEnabled()) {
     const upstreamChain = coord && coord.chain
       ? coord.chain.slice(1).map((id) => (id === 'TR1' || id === 'TR2' ? '01Z1/01Z2' : id))
@@ -536,31 +565,31 @@ function buildStep1ResultDesc(seg, coord, shot, hasReclose) {
       : '';
     return hasReclose
       ? (isEn()
-        ? `Relay <b>${primaryId}</b> tripped in ${shot.totalTimeMs.toFixed(0)} ms (${shot.shortCode}).${slNote}`
-        : `Relé <b>${primaryId}</b> abriu em ${shot.totalTimeMs.toFixed(0)} ms (${shot.shortCode}).${slNote}`)
+        ? `Relay <b>${primaryDisp}</b> tripped in ${shot.totalTimeMs.toFixed(0)} ms (${shot.shortCode}).${slNote}`
+        : `Relé <b>${primaryDisp}</b> abriu em ${shot.totalTimeMs.toFixed(0)} ms (${shot.shortCode}).${slNote}`)
       : (isEn()
-        ? `Breaker/recloser <b>${primaryId}</b> tripped in ${shot.totalTimeMs.toFixed(0)} ms (${shot.shortCode}). No reclosing.${slNote}`
-        : `Disjuntor/religador <b>${primaryId}</b> abriu em ${shot.totalTimeMs.toFixed(0)} ms (${shot.shortCode}). Sem religamento.${slNote}`);
+        ? `Breaker/recloser <b>${primaryDisp}</b> tripped in ${shot.totalTimeMs.toFixed(0)} ms (${shot.shortCode}). No reclosing.${slNote}`
+        : `Disjuntor/religador <b>${primaryDisp}</b> abriu em ${shot.totalTimeMs.toFixed(0)} ms (${shot.shortCode}). Sem religamento.${slNote}`);
   }
   if (coord && coord.backupId && coord.backupShot) {
     if (coord.simultaneousBackups && coord.simultaneousBackups.length) {
       const backupNames = coord.simultaneousBackups.map((b) => b.relayId).join(', ');
       return isEn()
-        ? `Curve Mode (no SL): <b>${primaryId}</b> (${shot.totalTimeMs.toFixed(0)} ms) and backup <b>${backupNames}</b> tripped together (Δt = ${Math.round(coord.marginMs)} ms).`
-        : `Modo Curva (sem SL): <b>${primaryId}</b> (${shot.totalTimeMs.toFixed(0)} ms) e retaguarda <b>${backupNames}</b> atuaram juntos (Δt = ${Math.round(coord.marginMs)} ms).`;
+        ? `Curve Mode (no SL): <b>${primaryDisp}</b> (${shot.totalTimeMs.toFixed(0)} ms) and backup <b>${backupNames}</b> tripped together (Δt = ${Math.round(coord.marginMs)} ms).`
+        : `Modo Curva (sem SL): <b>${primaryDisp}</b> (${shot.totalTimeMs.toFixed(0)} ms) e retaguarda <b>${backupNames}</b> atuaram juntos (Δt = ${Math.round(coord.marginMs)} ms).`;
     }
     if (coord.marginMs < 300) {
       return isEn()
-        ? `Curve Mode (no SL): <b>${primaryId}</b> (${shot.totalTimeMs.toFixed(0)} ms) vs. <b>${coord.backupId}</b> (${coord.backupShot.totalTimeMs.toFixed(0)} ms) · reduced margin Δt = ${Math.round(coord.marginMs)} ms.`
-        : `Modo Curva (sem SL): <b>${primaryId}</b> (${shot.totalTimeMs.toFixed(0)} ms) vs. <b>${coord.backupId}</b> (${coord.backupShot.totalTimeMs.toFixed(0)} ms) · margem reduzida Δt = ${Math.round(coord.marginMs)} ms.`;
+        ? `Curve Mode (no SL): <b>${primaryDisp}</b> (${shot.totalTimeMs.toFixed(0)} ms) vs. <b>${coord.backupId}</b> (${coord.backupShot.totalTimeMs.toFixed(0)} ms) · reduced margin Δt = ${Math.round(coord.marginMs)} ms.`
+        : `Modo Curva (sem SL): <b>${primaryDisp}</b> (${shot.totalTimeMs.toFixed(0)} ms) vs. <b>${coord.backupId}</b> (${coord.backupShot.totalTimeMs.toFixed(0)} ms) · margem reduzida Δt = ${Math.round(coord.marginMs)} ms.`;
     }
     return isEn()
-      ? `Curve Mode (no SL): <b>${primaryId}</b> (${shot.totalTimeMs.toFixed(0)} ms) coordinated with <b>${coord.backupId}</b> (${coord.backupShot.totalTimeMs.toFixed(0)} ms, Δt = ${Math.round(coord.marginMs)} ms).`
-      : `Modo Curva (sem SL): <b>${primaryId}</b> (${shot.totalTimeMs.toFixed(0)} ms) coordenado com <b>${coord.backupId}</b> (${coord.backupShot.totalTimeMs.toFixed(0)} ms, Δt = ${Math.round(coord.marginMs)} ms).`;
+      ? `Curve Mode (no SL): <b>${primaryDisp}</b> (${shot.totalTimeMs.toFixed(0)} ms) coordinated with <b>${coord.backupId}</b> (${coord.backupShot.totalTimeMs.toFixed(0)} ms, Δt = ${Math.round(coord.marginMs)} ms).`
+      : `Modo Curva (sem SL): <b>${primaryDisp}</b> (${shot.totalTimeMs.toFixed(0)} ms) coordenado com <b>${coord.backupId}</b> (${coord.backupShot.totalTimeMs.toFixed(0)} ms, Δt = ${Math.round(coord.marginMs)} ms).`;
   }
   return isEn()
-    ? `Curve Mode (no SL): <b>${primaryId}</b> tripped by curve in ${shot.totalTimeMs.toFixed(0)} ms (${shot.shortCode}).`
-    : `Modo Curva (sem SL): <b>${primaryId}</b> atuou pela curva em ${shot.totalTimeMs.toFixed(0)} ms (${shot.shortCode}).`;
+    ? `Curve Mode (no SL): <b>${primaryDisp}</b> tripped by curve in ${shot.totalTimeMs.toFixed(0)} ms (${shot.shortCode}).`
+    : `Modo Curva (sem SL): <b>${primaryDisp}</b> atuou pela curva em ${shot.totalTimeMs.toFixed(0)} ms (${shot.shortCode}).`;
 }
 
 function setupReadyDidacticPanel(segKey) {
@@ -574,13 +603,22 @@ function setupReadyDidacticPanel(segKey) {
   if (!sc.energized || !coord.primaryId) {
     updateDidacticCardsLayout(segKey, seg.upstreamRelay);
     buildReclosePills(segKey, [], seg.upstreamRelay);
-    setStepCardState(1, 'idle', isEn() ? 'NO SUPPLY' : 'SEM ALIMENTAÇÃO', isEn() ? 'De-energized section: no protection picked up.' : 'Trecho desenergizado: nenhuma proteção sensibilizada.');
+    const deenergizedMsg = seg.isBus
+      ? (isEn() ? 'De-energized busbar: no protection picked up.' : 'Barramento desenergizado: nenhuma proteção sensibilizada.')
+      : (isEn() ? 'De-energized section: no protection picked up.' : 'Trecho desenergizado: nenhuma proteção sensibilizada.');
+    setStepCardState(1, 'idle', isEn() ? 'NO SUPPLY' : 'SEM ALIMENTAÇÃO', deenergizedMsg);
     setStepCardState(2, 'idle', isEn() ? 'INACTIVE' : 'INATIVO');
     setStepCardState(3, 'idle', isEn() ? 'DISABLED' : 'DESATIVADO', isEn() ? 'Manual Mode: no automatic isolation.' : 'Modo Inserção Manual: sem isolamento automático.');
     setStepCardState(4, 'idle', isEn() ? 'DISABLED' : 'DESATIVADO', isEn() ? 'Manual Mode: no automatic restoration (FLISR).' : 'Modo Inserção Manual: sem recomposição automática (SRA).');
     const statusEl = document.getElementById('txtRealtimeStatus');
-    if (statusEl) statusEl.textContent = isEn() ? 'De-energized section: close a feeder switch to simulate.' : 'Trecho desenergizado: feche uma chave alimentadora para simular.';
-    setStatusIndicator('normal', isEn() ? 'De-energized section: no protection picked up' : 'Trecho sem tensão: nenhuma proteção sensibilizada');
+    if (statusEl) {
+      statusEl.textContent = seg.isBus
+        ? (isEn() ? 'De-energized busbar: close a transformer/supply breaker to simulate.' : 'Barramento desenergizado: feche um disjuntor de suprimento para simular.')
+        : (isEn() ? 'De-energized section: close a feeder switch to simulate.' : 'Trecho desenergizado: feche uma chave alimentadora para simular.');
+    }
+    setStatusIndicator('normal', seg.isBus
+      ? (isEn() ? 'De-energized busbar: no protection picked up' : 'Barramento sem tensão: nenhuma proteção sensibilizada')
+      : (isEn() ? 'De-energized section: no protection picked up' : 'Trecho sem tensão: nenhuma proteção sensibilizada'));
     const skipBtn = document.getElementById('btnSkipToEnd');
     if (skipBtn) skipBtn.disabled = true;
     return;
@@ -1423,8 +1461,7 @@ function prepareSimulationTimeline(segKey) {
       relayDeadTime: relay.deadTime,
       pauseAfter: isLastShot && isEffectiveSelfHealingEnabled() && simTimingMode === 'realtime',
       run: () => {
-        setSwitchState(actingSwitchId, 'open');
-        activeRelayBadges[actingSwitchId] = { text: isLastShot ? (isEn() ? 'LCK' : 'BLQ') : 'TRIP', kind: isLastShot ? 'blq' : 'trip' };
+        applyTripActionFromCoord(coord, actingSwitchId, isLastShot);
 
         if (!isEffectiveLogicalSelectivityEnabled() && coord.simultaneousBackups && coord.simultaneousBackups.length) {
           const tripVisualTtl = simTimingMode === 'didactic' ? 3200 : 1600;
@@ -1821,6 +1858,7 @@ function startSimulation() {
   }
   flisrCompleted = false;
   faultClearedByReclose = false;
+  if (typeof busOutages !== 'undefined') busOutages = { AQZ: false, ESB: false, AGF: false };
 
   const snapshot = activeSimRibbonMode === 'manual' ? simPrePlayEquipmentSnapshot : null;
   const info = getActiveFaultCurrentInfo(currentFaultSegment, snapshot);
@@ -2032,6 +2070,7 @@ function stopSimulation() {
   setTimelineConnectorState('idle');
   flisrCompleted = false;
   faultClearedByReclose = false;
+  if (typeof busOutages !== 'undefined') busOutages = { AQZ: false, ESB: false, AGF: false };
 
   if (simPrePlayEquipmentSnapshot) {
     equipmentState = JSON.parse(JSON.stringify(simPrePlayEquipmentSnapshot));
@@ -2137,6 +2176,7 @@ function resetSimulationNetwork() {
   currentFaultPositionFraction = 1.0;
   flisrCompleted = false;
   faultClearedByReclose = false;
+  if (typeof busOutages !== 'undefined') busOutages = { AQZ: false, ESB: false, AGF: false };
   faultPermanenceMode = 'permanent';
   simPrePlayEquipmentSnapshot = null;
   simPrePlayTransformerSnapshot = null;
@@ -2193,6 +2233,7 @@ function finalizeSelfHealingState(segKey, opts = {}) {
   transformerState = (activeSimRibbonMode === 'manual' && simPrePlayTransformerSnapshot)
     ? JSON.parse(JSON.stringify(simPrePlayTransformerSnapshot))
     : JSON.parse(JSON.stringify(transformersData));
+  if (typeof busOutages !== 'undefined') busOutages = { AQZ: false, ESB: false, AGF: false };
 
   const firstShot = shotsDetails[0];
 
@@ -2298,8 +2339,7 @@ function finalizeSelfHealingState(segKey, opts = {}) {
   } else {
     // Sem Self-Healing: para em Lockout no dispositivo atuante sem isolar nem fechar tie switch
     if (sc.energized && coord.primaryId && !coord.unpickup) {
-      setSwitchState(actingSwitchId, 'open');
-      activeRelayBadges[actingSwitchId] = { text: isEn() ? 'LCK' : 'BLQ', kind: 'blq' };
+      applyTripActionFromCoord(coord, actingSwitchId, true);
       if (!isEffectiveLogicalSelectivityEnabled() && coord.simultaneousBackups && coord.simultaneousBackups.length) {
         coord.simultaneousBackups.forEach((bk) => {
           setSwitchState(bk.switchId, 'open');

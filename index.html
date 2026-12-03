@@ -402,7 +402,7 @@
           <rect id="svgGridLayer" width="1000" height="765" fill="url(#gridPattern)" />
 
           <!-- Título do Diagrama -->
-          <text id="svgTitleMain" x="66" y="42" font-size="18.5" font-weight="700" fill="#020617">SE AQZ 69/13,8 kV</text>
+          <text id="svgTitleMain" x="66" y="42" font-size="18.5" font-weight="700" fill="#020617" data-tooltip-type="busbar" data-bus-id="BUS_AQZ" style="cursor: pointer;">SE AQZ 69/13,8 kV</text>
 
           <!-- Identificação Barramento 69 kV -->
           <text
@@ -415,14 +415,17 @@
             text-anchor="middle"
             transform="rotate(-90, 46, 362)"
             letter-spacing="1"
+            data-tooltip-type="busbar"
+            data-bus-id="bus69"
+            style="cursor: pointer;"
           >REGIONAL AQUIRAZ II CHESF</text>
 
           <!-- Barramentos Principais -->
-          <line id="bus69" x1="70" y1="68" x2="70" y2="655" stroke="#0f172a" stroke-width="8" stroke-linecap="round" />
-          <line id="bus138" x1="220" y1="68" x2="220" y2="655" stroke="#0f172a" stroke-width="8" stroke-linecap="round" />
+          <line id="bus69" x1="70" y1="68" x2="70" y2="655" stroke="#0f172a" stroke-width="8" stroke-linecap="round" data-tooltip-type="busbar" data-bus-id="bus69" style="cursor: pointer;" />
+          <line id="bus138" x1="220" y1="68" x2="220" y2="655" stroke="#0f172a" stroke-width="8" stroke-linecap="round" data-tooltip-type="busbar" data-bus-id="BUS_AQZ" style="cursor: pointer;" />
 
           <!-- Barramento SE Eusébio (SE ESB) -->
-          <line id="busESB" x1="930" y1="68" x2="930" y2="500" stroke="#0f172a" stroke-width="8" stroke-linecap="round" />
+          <line id="busESB" x1="930" y1="68" x2="930" y2="500" stroke="#0f172a" stroke-width="8" stroke-linecap="round" data-tooltip-type="busbar" data-bus-id="BUS_ESB" style="cursor: pointer;" />
           <text
             id="svgTextESB"
             x="952"
@@ -433,10 +436,13 @@
             text-anchor="middle"
             transform="rotate(90, 952, 285)"
             letter-spacing="1"
+            data-tooltip-type="busbar"
+            data-bus-id="BUS_ESB"
+            style="cursor: pointer;"
           >SE ESB</text>
 
           <!-- Barramento SE Água Fria (SE AGF) -->
-          <line id="busAGF" x1="930" y1="560" x2="930" y2="655" stroke="#0f172a" stroke-width="8" stroke-linecap="round" />
+          <line id="busAGF" x1="930" y1="560" x2="930" y2="655" stroke="#0f172a" stroke-width="8" stroke-linecap="round" data-tooltip-type="busbar" data-bus-id="BUS_AGF" style="cursor: pointer;" />
           <text
             id="svgTextAGF"
             x="952"
@@ -447,6 +453,9 @@
             text-anchor="middle"
             transform="rotate(90, 952, 608)"
             letter-spacing="1"
+            data-tooltip-type="busbar"
+            data-bus-id="BUS_AGF"
+            style="cursor: pointer;"
           >SE AGF</text>
 
           <!-- Camadas Dinâmicas -->
@@ -482,6 +491,7 @@
             <text id="legTxtRec" x="843" y="741" font-size="13.5" fill="#0284c7" font-weight="600" data-i18n="leg_rec">Recomposto</text>
           </g>
         </svg>
+        <div id="diagramHoverTooltip" class="diagram-hover-tooltip" role="tooltip" aria-hidden="true"></div>
       </div>
     </div>
 

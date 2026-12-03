@@ -1,0 +1,277 @@
+================================================================================
+DADOS EXTRAIDOS DO SIMULADOR WEB GEMINI (SE AQUIRAZ 69/13,8 kV) PARA O ARTIGO
+Referencia tecnica: Rodrigues (2015) - Topologia Fig. 4.2, Tabs. 4.2, 4.7, 4.13
+================================================================================
+
+1. PARAMETROS GERAIS DE BASE E MODELAGEM ELETRICA (assets/js/config.js)
+--------------------------------------------------------------------------------
+- Potencia base (S_base)        : 100 MVA
+- Tensao base MT (V_base)       : 13.8 kV
+- Corrente base (I_base)        : 4183.6976 A
+- Impedancia base (Z_base)      : 1.904400 ohm
+- Resistencia de falta FTm (Rf) : 100,0 ohm (52.509977 pu) [Nota: tooltip exibe '40 ohm', calculo usa 100 ohm]
+- Impedancias das fontes (pu em 100 MVA / 13,8 kV):
+  * SE Aquiraz (AQZ)   : Z1 = 0,0138 + j0,4439 pu   | Z0 = 0,0000 + j0,3453 pu
+  * SE Eusebio (ESB)   : Z1 = 0,03887 + j0,510545 pu | Z0 = 0,0000 + j0,3606 pu
+  * SE Agua Fria (AGF) : Z1 = 0,009412 + j0,695998 pu | Z0 = 0,0000 + j0,6350 pu
+- Tempos internos adicionados ao modelo de atuacao (assets/js/electrical.js):
+  * Tempo de processamento do IED SEL-751  : 13 ms (calibrado com ensaios)
+  * Tempo de abertura mecanica do disjuntor : 50 ms
+  * Temporizador de falha de disjuntor 50BF : 200 ms (BFD)
+
+================================================================================
+2. CORRENTES DE CURTO-CIRCUITO: SIMULADOR GEMINI vs. RODRIGUES (2015) TAB. 4.7
+   Caminho de referencia: alimentacao radial a partir da SE Aquiraz (AQZ)
+   Desvio (%) = ((Calculado - Tab_4_7) / Tab_4_7) * 100
+================================================================================
+Ponto     | Tipo | Calc (A)  | Tab 4.7 (A) | Desvio (%)
+----------+------+-----------+-------------+-----------
+Barra AQZ | 3F   |   9.420,3 |     9.419,4 |    +0.010%
+Barra AQZ | 2F   |   8.158,2 |     8.157,4 |    +0.010%
+Barra AQZ | FT   |  10.175,9 |    10.175,6 |    +0.003%
+Barra AQZ | FTm  |      79,7 |        79,7 |    -0.053%
+T1        | 3F   |   2.622,2 |     2.622,2 |    +0.000%
+          | 2F   |   2.270,9 |     2.270,9 |    -0.000%
+          | FT   |   1.619,8 |     1.619,8 |    -0.002%
+          | FTm  |      78,4 |        78,4 |    +0.015%
+T2        | 3F   |   2.230,9 |     2.231,1 |    -0.007%
+          | 2F   |   1.932,1 |     1.932,2 |    -0.007%
+          | FT   |   1.349,6 |     1.349,7 |    -0.008%
+          | FTm  |      78,1 |        78,1 |    +0.009%
+T3        | 3F   |   1.815,7 |     1.815,8 |    -0.007%
+          | 2F   |   1.572,4 |     1.572,6 |    -0.012%
+          | FT   |   1.075,3 |     1.075,3 |    -0.003%
+          | FTm  |      77,6 |        77,6 |    +0.043%
+T4        | 3F   |   1.657,5 |     1.657,6 |    -0.004%
+          | 2F   |   1.435,5 |     1.435,6 |    -0.010%
+          | FT   |     939,7 |       939,8 |    -0.008%
+          | FTm  |      77,1 |        77,1 |    +0.061%
+T5        | 3F   |   2.575,0 |     2.574,9 |    +0.003%
+          | 2F   |   2.230,0 |     2.229,9 |    +0.004%
+          | FT   |   1.586,5 |     1.586,4 |    +0.004%
+          | FTm  |      78,4 |        78,4 |    -0.026%
+T6        | 3F   |   2.070,7 |     2.070,7 |    +0.000%
+          | 2F   |   1.793,3 |     1.793,3 |    -0.001%
+          | FT   |   1.242,3 |     1.242,2 |    +0.004%
+          | FTm  |      77,9 |        77,9 |    +0.061%
+T7        | 3F   |   1.640,0 |     1.640,0 |    -0.002%
+          | 2F   |   1.420,3 |     1.420,2 |    +0.004%
+          | FT   |     962,7 |       962,7 |    +0.003%
+          | FTm  |      77,4 |        77,4 |    -0.055%
+T8        | 3F   |   4.715,5 |     4.715,1 |    +0.008%
+          | 2F   |   4.083,7 |     4.083,4 |    +0.008%
+          | FT   |   3.309,3 |     3.309,2 |    +0.002%
+          | FTm  |      79,2 |        79,2 |    -0.034%
+T9        | 3F   |   2.146,4 |     2.146,3 |    +0.005%
+          | 2F   |   1.858,8 |     1.858,8 |    +0.002%
+          | FT   |   1.335,8 |     1.335,8 |    +0.000%
+          | FTm  |      77,9 |        77,9 |    -0.023%
+T10       | 3F   |   1.209,1 |     1.209,0 |    +0.004%
+          | 2F   |   1.047,1 |     1.047,1 |    -0.003%
+          | FT   |     754,3 |       754,3 |    +0.003%
+          | FTm  |      75,9 |        75,9 |    -0.034%
+T11       | 3F   |   1.122,6 |     1.122,6 |    +0.004%
+          | 2F   |     972,2 |       972,2 |    +0.004%
+          | FT   |     638,5 |       638,5 |    -0.007%
+          | FTm  |      74,9 |        74,9 |    -0.037%
+T12       | 3F   |   1.621,0 |     1.621,0 |    -0.002%
+          | 2F   |   1.403,8 |     1.403,8 |    +0.000%
+          | FT   |     955,7 |       955,7 |    +0.005%
+          | FTm  |      77,4 |        77,4 |    -0.000%
+T13       | 3F   |   1.374,9 |     1.374,9 |    -0.002%
+          | 2F   |   1.190,7 |     1.190,7 |    -0.002%
+          | FT   |     801,8 |       801,8 |    +0.000%
+          | FTm  |      76,9 |        76,9 |    +0.013%
+T14       | 3F   |   1.374,6 |     1.374,5 |    +0.005%
+          | 2F   |   1.190,4 |     1.190,4 |    +0.001%
+          | FT   |     801,6 |       801,6 |    +0.000%
+          | FTm  |      76,9 |        76,9 |    +0.012%
+T15       | 3F   |     977,2 |       977,2 |    +0.001%
+          | 2F   |     846,3 |       846,3 |    -0.001%
+          | FT   |     560,1 |       560,1 |    -0.003%
+          | FTm  |      75,6 |        75,6 |    -0.057%
+T16       | 3F   |     690,2 |       690,1 |    +0.008%
+          | 2F   |     597,7 |       597,7 |    -0.001%
+          | FT   |     356,1 |       356,1 |    +0.009%
+          | FTm  |      72,0 |        72,0 |    +0.046%
+
+2.1 OBSERVACAO IMPORTANTE PARA TRECHOS SUPRIDOS POR ESB/AGF NA OPERACAO NORMAL
+    Na operacao normal (RL1..RL4 abertas), T3, T4, T7, T10 e T11 sao alimentados
+    por SE ESB e T15, T16 por SE AGF. No simulador em tempo real, uma falta nesses
+    trechos com as chaves normais fechadas usa a impedancia da fonte conectada:
+  * T3  (fonte ativa: SE ESB): 3F=5.833,1 A | 2F=5.051,6 A | FT=4.168,6 A | FTm=79,2 A
+  * T4  (fonte ativa: SE ESB): 3F=8.170,9 A | 2F=7.076,2 A | FT=9.069,5 A | FTm=79,6 A
+  * T7  (fonte ativa: SE ESB): 3F=1.877,5 A | 2F=1.626,0 A | FT=1.082,2 A | FTm=76,7 A
+  * T10 (fonte ativa: SE ESB): 3F=5.450,7 A | 2F=4.720,4 A | FT=2.925,5 A | FTm=78,6 A
+  * T11 (fonte ativa: SE ESB): 3F=8.170,9 A | 2F=7.076,2 A | FT=9.069,5 A | FTm=79,6 A
+  * T15 (fonte ativa: SE AGF): 3F=1.727,9 A | 2F=1.496,4 A | FT=848,9 A | FTm=76,3 A
+  * T16 (fonte ativa: SE AGF): 3F=6.010,5 A | 2F=5.205,3 A | FT=6.191,7 A | FTm=79,7 A
+
+================================================================================
+3. CENARIOS PRE-CONFIGURADOS ('FALTAS DO TCC') - CORRENTES E TEMPOS DO RELE
+   Obs.: Em 3F/2F atua protecao de fase (50/51); em FT/FTm atua neutro (50N/51N)
+================================================================================
+
+> Falta permanente em T1 (fim de T1 / junto a RS1)
+  Corrente ativa (3F): 2.622,2 A | Rele primario: 21I7 (Ciclo: 1I+2T, t_morto=10.0 s)
+  - Abertura 1 (I->51): curva/def=862.4 ms | total(+13+50)=925.4 ms
+  - Abertura 2 (I->51): curva/def=862.4 ms | total(+13+50)=925.4 ms
+  - Abertura 3 (T->51): curva/def=862.4 ms | total(+13+50)=925.4 ms
+  - Abertura 4 (T->51): curva/def=862.4 ms | total(+13+50)=925.4 ms
+
+> Falta temporaria em T2 (fim de T2 / junto a RL1)
+  Corrente ativa (3F): 2.230,9 A | Rele primario: RS1 (Ciclo: 2I, t_morto=12.0 s)
+  - Abertura 1 (I->50): curva/def=30.0 ms | total(+13+50)=93.0 ms
+  - Abertura 2 (I->50): curva/def=30.0 ms | total(+13+50)=93.0 ms
+
+> Falta em T5 (fim de T5 / junto a RS2)
+  Corrente ativa (3F): 2.575,0 A | Rele primario: 21I6 (Ciclo: 1I+2T, t_morto=10.0 s)
+  - Abertura 1 (I->51): curva/def=882.7 ms | total(+13+50)=945.7 ms
+  - Abertura 2 (I->51): curva/def=882.7 ms | total(+13+50)=945.7 ms
+  - Abertura 3 (T->51): curva/def=882.7 ms | total(+13+50)=945.7 ms
+  - Abertura 4 (T->51): curva/def=882.7 ms | total(+13+50)=945.7 ms
+
+> Falta FT minima em T5 (Rf = 100 ohm)
+  Corrente ativa (FTm): 78,4 A | Rele primario: 21I6 (Ciclo: 1I+2T, t_morto=10.0 s)
+  - Abertura 1 (I->51N): curva/def=2881.5 ms | total(+13+50)=2944.5 ms
+  - Abertura 2 (I->51N): curva/def=2881.5 ms | total(+13+50)=2944.5 ms
+  - Abertura 3 (T->51N): curva/def=2881.5 ms | total(+13+50)=2944.5 ms
+  - Abertura 4 (T->51N): curva/def=2881.5 ms | total(+13+50)=2944.5 ms
+
+> Falta em T8 (fim de T8 / junto a RS4)
+  Corrente ativa (3F): 4.715,5 A | Rele primario: 21I5 (Ciclo: 1I+2T, t_morto=10.0 s)
+  - Abertura 1 (I->50): curva/def=100.0 ms | total(+13+50)=163.0 ms
+  - Abertura 2 (I->50): curva/def=100.0 ms | total(+13+50)=163.0 ms
+  - Abertura 3 (T->51): curva/def=426.9 ms | total(+13+50)=489.9 ms
+  - Abertura 4 (T->51): curva/def=426.9 ms | total(+13+50)=489.9 ms
+
+> Falta em T12 (fim de T12 / junto a RS5)
+  Corrente ativa (3F): 1.621,0 A | Rele primario: 21I4 (Ciclo: 1I+2T, t_morto=10.0 s)
+  - Abertura 1 (I->51): curva/def=1684.0 ms | total(+13+50)=1747.0 ms
+  - Abertura 2 (I->51): curva/def=1684.0 ms | total(+13+50)=1747.0 ms
+  - Abertura 3 (T->51): curva/def=1684.0 ms | total(+13+50)=1747.0 ms
+  - Abertura 4 (T->51): curva/def=1684.0 ms | total(+13+50)=1747.0 ms
+
+> Falta em T16 (alimentado normalmente por AGF)
+  Corrente ativa (3F): 6.010,5 A | Rele primario: 21I2 (Ciclo: 1I+2T, t_morto=10.0 s)
+  - Abertura 1 (I->50): curva/def=100.0 ms | total(+13+50)=163.0 ms
+  - Abertura 2 (I->50): curva/def=100.0 ms | total(+13+50)=163.0 ms
+  - Abertura 3 (T->51): curva/def=198.0 ms | total(+13+50)=261.0 ms
+  - Abertura 4 (T->51): curva/def=198.0 ms | total(+13+50)=261.0 ms
+
+> Falta na Barra 13,8 kV da SE AQZ (Modo Manual)
+  Corrente ativa (3F): 9.420,3 A | Rele primario: 01Z2 (Ciclo: Bloqueado, t_morto=10.0 s)
+  - Abertura 1 (I->50): curva/def=100.0 ms | total(+13+50)=163.0 ms
+
+================================================================================
+4. TEMPOS DE ATUACAO: SIMULADOR vs. BANCADA CONPROVE CE-6006 (RODRIGUES, 2015)
+   Fontes: simulacao/src/data/ensaios_lab.json e Secoes 5.6 / 5.7 do TCC
+================================================================================
+Ensaios principais de Seletividade Logica e 50BF (Alimentador 21I5):
+
+- [r1] Religamento de um IED (AQZ = 21I5) (Seção 5.6.1, Fig. 5.12; Apêndice B, Tabs. B1 a B3)
+    * Número de aberturas do 21I5: Bancada(CE-6006) = 4  | TCC texto = 4 (três religamentos)
+    * Elemento de cada abertura: Bancada(CE-6006) = 50, 50, 51, 51 (faltas de 0,18/0,17/0,27/0,27 s)  | TCC texto = 50, 50, 51, 51
+    * Trip → religamento: Bancada(CE-6006) = 10.51 s | TCC texto = 10 s
+
+- [r3] Religamento de um IED (RL1 = RS4) (Apêndice B, Tabs. B4 a B6)
+    * Número de aberturas de RS4: Bancada(CE-6006) = 3  | TCC texto = -
+    * Elemento de cada abertura: Bancada(CE-6006) = 50, 50, 50 (faltas de 0,133 s)  | TCC texto = -
+    * Trip → religamento: Bancada(CE-6006) = 11.51 s | TCC texto = -
+
+- [r4] Religamento de um IED (RL2 = RL3) (Apêndice B, Tabs. B7 a B9)
+    * Número de aberturas de RL3: Bancada(CE-6006) = 2  | TCC texto = -
+    * Trip → religamento: Bancada(CE-6006) = 12.5 s | TCC texto = -
+
+- [r2] Religamento de dois IEDs (AQZ + RL1) (Seção 5.6.2, Fig. 5.13; Apêndice B, tabela de GOOSEs AQZ-RL1)
+    * Aberturas de 21I5: Bancada(CE-6006) = 2 (1ª e 2ª faltas)  | TCC texto = 1 (só na primeira falta)
+    * Aberturas de RS4 (RL1): Bancada(CE-6006) = 3  | TCC texto = ciclo completo até bloquear
+    * Estado final de 21I5: Bancada(CE-6006) = fechado  | TCC texto = fechado, suprindo T8
+
+- [s1a] Seletividade lógica + 50BF (trifásico) (Seção 5.7.1(a), Fig. 5.14; relatório AQZ_MT-AQZ nº 1)
+    * Trip 50P de 21I5 após a falta: Bancada(CE-6006) = 115.2 ms | TCC texto = -
+    * Trip de 21I5 → trip de AQZ_MT: Bancada(CE-6006) = 216.5 ms | TCC texto = 217 ms
+    * Eliminação da falta¹: Bancada(CE-6006) = 400.0 ms | TCC texto = ≈ 400 ms
+
+- [s1b] Só seletividade lógica, sem 50BF (trifásico) (Seção 5.7.1(b), Fig. 5.15; relatório AQZ_MT-AQZ nº 2)
+    * Trip de 21I5 → trip 51P de AQZ_MT: Bancada(CE-6006) = 477.1 ms | TCC texto = 476 ms
+    * Eliminação da falta¹: Bancada(CE-6006) = 650.0 ms | TCC texto = ≈ 650 ms
+
+- [s1c] Sem seletividade lógica e sem 50BF (trifásico) (Seção 5.7.1(c), Fig. 5.16; relatório AQZ_MT-AQZ nº 3)
+    * Trip de AQZ_MT: Bancada(CE-6006) = 117.7 ms | TCC texto = pouco mais de 100 ms
+    * Trip de 21I5: Bancada(CE-6006) = 110.1 ms | TCC texto = pouco mais de 100 ms
+    * Eliminação da falta¹: Bancada(CE-6006) = 183.3 ms | TCC texto = pouco menos de 200 ms
+
+- [s2a] Seletividade lógica + 50BF (trifásico) (Seção 5.7.2, Fig. 5.17; relatório AQZ-RL1 trifásico com 50BF)
+    * Trip 50P de RS4 após a falta: Bancada(CE-6006) = 62.7 ms | TCC texto = -
+    * Trip de RS4 → trip de 21I5: Bancada(CE-6006) = 217.7 ms | TCC texto = 217 ms
+    * Eliminação da falta¹: Bancada(CE-6006) = 350.0 ms | TCC texto = ≈ 360 ms
+
+- [s2b] Só seletividade lógica, sem 50BF (trifásico) (Seção 5.7.2, Fig. 5.18; relatório AQZ-RL1 trifásico sem 50BF)
+    * Trip de RS4 → trip 51P de 21I5: Bancada(CE-6006) = 369.9 ms | TCC texto = 372 ms
+    * Trip 51P de 21I5 após a falta: Bancada(CE-6006) = 430.9 ms | TCC texto = ≈ 430 ms
+    * Eliminação da falta¹: Bancada(CE-6006) = 500.0 ms | TCC texto = ≈ 500 ms
+
+- [s2c] Sem seletividade lógica e sem 50BF (trifásico) (Seção 5.7.2, Fig. 5.19; relatório AQZ-RL1 sem seletividade)
+    * Trip de RS4: Bancada(CE-6006) = 61.8 ms | TCC texto = atua
+    * Trip de 21I5: Bancada(CE-6006) = 116.1 ms | TCC texto = também atua
+
+Resumo direto do ensaio 50BF no simulador web principal (assets/js/electrical.js):
+  * Temporizador 50BF parametrizado no simulador : 200,0 ms (BFD)
+  * Medicao de bancada citada no Artigo (Sec. 3.2): 217,0 ms (TCC texto) / 216,5 ms (Relatorio AQZ_MT-AQZ n.1) / 217,7 ms (Relatorio AQZ-RL1)
+  * Diferenca simulador vs. bancada (Delta_t)     : -17,0 ms vs. 217 ms (ou -16,5 ms vs. 216,5 ms)
+  * Nota do laboratorio (ensaios_lab.json)        : A diferenca de ~13 a 20 ms na bancada refere-se ao processamento/GOOSE do SEL-751.
+  * Ciclo 1I+2T (21I5/21I7) tempo morto 79OI      : 10,0 s ajustado no simulador (bancada = 10,51 s devido a 52A=0 e TDURD=0,5 s).
+
+================================================================================
+5. ESTUDO DE CASO PRINCIPAL - RECOMPOSICAO (FALTA PERMANENTE EM T1)
+   Verificacao de restabelecimento de T2 por SE Eusébio, radialidade e cabos
+================================================================================
+5.1 Sequencia de eventos no simulador (SL + Self-Healing ativados):
+  1) Curto-circuito trifasico permanente em T1 (2.622,2 A) -> 21I7 bloqueia 01Z1/01Z2 via GOOSE SL
+  2) Rele 21I7 cumpre ciclo 1I+2T (4 aberturas em 51: 862,4 ms na curva / 925,4 ms totais cada, pois 2.622,2 A < 2.850 A do 50; t_morto=10,0 s)
+     e entra em bloqueio definitivo (Lockout). T1 e T2 ficam sem tensao.
+  3) Isolamento do trecho em falta: religador RS1 abre (T1 isolado entre 21I7 e RS1).
+  4) Recomposicao automatica (FLISR): religador NA RL1 fecha, transferindo T2 para SE Eusebio (21S7).
+
+5.2 Balanco de carga, radialidade e capacidade dos cabos apos a recomposicao:
+  * Topologia resultante  : RADIAL (21I7 e RS1 abertos isolando T1; sem operacao em anel)
+  * Carga interrompida    : T1 = 23,0 A (trecho sob defeito)
+  * Carga restabelecida   : T2 = 57,0 A (assumida pelo alimentador 21S7 da SE Eusebio)
+  * Fluxo e carregamento nos trechos da rota de socorro (SE ESB -> 21S7 -> T4 -> T3 -> RL1 -> T2):
+    - T4: Cabo CAA 266 / Spacer 240 | Ampacidade = 475 A | Fluxo pos-manobra = 237 A (49.9% da capacidade) -> OK
+    - T3: Cabo CAA 266,8 MCM (Partridge) | Ampacidade = 475 A | Fluxo pos-manobra = 132 A (27.8% da capacidade) -> OK
+    - T2: Cabo CAA 266,8 MCM (Partridge) | Ampacidade = 475 A | Fluxo pos-manobra = 57 A (12.0% da capacidade) -> OK
+
+5.3 Carregamento nominal e ampacidades de todos os 16 trechos (Tab. 4.2 / config.js):
+Trecho | Alim. normal | Extensao (m) | Cabo                          | Carga (A) | Amp. (A) | Uso (%)
+-------+--------------+--------------+-------------------------------+-----------+----------+--------
+T1     | SE AQZ       |         5040 | CAA 266,8 MCM (Partridge)     |      23.0 |      475 |    4.8%
+T2     | SE AQZ       |         1190 | CAA 266,8 MCM (Partridge)     |      57.0 |      475 |   12.0%
+T3     | SE ESB       |         1820 | CAA 266,8 MCM (Partridge)     |      75.0 |      475 |   15.8%
+T4     | SE ESB       |         1090 | CAA 266 / Spacer 240          |     105.0 |      475 |   22.1%
+T5     | SE AQZ       |         5165 | CAA 266,8 MCM (Partridge)     |      21.0 |      475 |    4.4%
+T6     | SE AQZ       |         1682 | CAA 266,8 MCM (Partridge)     |     106.0 |      475 |   22.3%
+T7     | SE ESB       |         2250 | CAA 266,8 MCM (Partridge)     |      39.7 |      475 |    8.4%
+T8     | SE AQZ       |         1999 | CAA 266,8 MCM (Partridge)     |      83.0 |      475 |   17.5%
+T9     | SE AQZ       |         4114 | CAA 266 / CAA 1/0 (Poppy)     |      62.0 |      242 |   25.6%
+T10    | SE ESB       |         4924 | CAA 266 / CAA 1/0 (Poppy)     |      86.8 |      242 |   35.9%
+T11    | SE ESB       |         1621 | CAA 266 / Spacer 240          |      28.6 |      475 |    6.0%
+T12    | SE AQZ       |         9076 | CAA 266 / Cobre 95 mm2        |     126.0 |      438 |   28.8%
+T13    | SE AQZ       |         1890 | Cobre nu 95 mm2               |      42.0 |      438 |    9.6%
+T14    | SE AQZ       |            3 | Cobre nu 95 mm2               |      77.0 |      438 |   17.6%
+T15    | SE AGF       |         5061 | Cobre nu 95 mm2               |      89.0 |      438 |   20.3%
+T16    | SE AGF       |         8384 | Spacer 240 / Cobre 95 mm2     |     246.0 |      438 |   56.2%
+
+================================================================================
+6. METRICAS DO REPOSITORIO GEMINI (PARA A SECAO 4.1)
+================================================================================
+- Periodo registrado nos commits (git log) : 04/11/2026 a 30/11/2026
+- Volume de codigo da aplicacao web final  : 18.574 linhas totais
+  * index.html               : 1.370 linhas
+  * Folhas de estilo (3 CSS) : 4.541 linhas (base.css: 1.802, panels.css: 1.730, ribbon_canvas.css: 1.009)
+  * Modulos JS (10 arquivos) : 12.663 linhas (simulation.js: 2.494, charts_svg.js: 2.360, diagram_svg.js: 1.839,
+                               ui_controls.js: 1.768, electrical.js: 909, guided_tour.js: 806, i18n.js: 725,
+                               tutorials.js: 676, config.js: 610, main.js: 476)
+- Dependencias externas em producao      : Nenhuma (HTML5/CSS3/JS puro + SVG; executavel local ou GitHub Pages)
+================================================================================
