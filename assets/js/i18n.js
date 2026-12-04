@@ -151,6 +151,11 @@ const I18N_TEXT = {
     prop_cycle79: 'Ciclo (79):',
     sec_tcc_curve: 'Curva Parametrizada do Relé (TCC)',
     btn_expand_tcc_title: 'Expandir gráfico da Curva TCC',
+    sec_export_data: 'Exportar Dados da Falta',
+    btn_export_csv: 'Baixar CSV',
+    btn_export_csv_title: 'Baixar resumo, curtos-circuitos, proteções e estado dos trechos em CSV',
+    btn_export_zip: 'Resultados (.zip)',
+    btn_export_zip_title: 'Baixar tabelas CSV, gráficos TCC, coordenogramas, geometria e diagrama em um pacote .zip',
 
     // Aba 3: Trecho da Rede
     sec_id_topo: 'Identificação e Topologia',
@@ -450,6 +455,11 @@ const I18N_TEXT = {
     prop_cycle79: 'Cycle (79):',
     sec_tcc_curve: 'Relay Parameterized Curve (TCC)',
     btn_expand_tcc_title: 'Expand TCC Curve view',
+    sec_export_data: 'Export Fault Data',
+    btn_export_csv: 'Download CSV',
+    btn_export_csv_title: 'Download fault summary, short-circuits, protection relays and section states as CSV',
+    btn_export_zip: 'Results (.zip)',
+    btn_export_zip_title: 'Download CSV tables, TCC curves, coordinograms, geometry and diagram in a .zip package',
 
     sec_id_topo: 'Identification and Topology',
     prop_identifier: 'Section / Feeder:',
